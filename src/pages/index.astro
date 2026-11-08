@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import MapCard from '../components/MapCard.astro';
 import { fetchLatestVideos } from '../utils/fetchYoutube.mjs';
 import { homeJsonLd } from '../data/site.js';
 
@@ -194,6 +195,8 @@ const [featured, ...rest] = videos;
           </ul>
         </article>
       </div>
+
+      <MapCard />
     </div>
   </section>
 

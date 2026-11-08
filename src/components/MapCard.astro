@@ -1,0 +1,125 @@
+---
+import { site } from '../data/site.js';
+
+const { streetAddress, addressLocality, addressRegion, postalCode } = site.address;
+const query = encodeURIComponent(`${streetAddress}, ${addressLocality}, ${addressRegion} ${postalCode}`);
+
+// Carte intégrée sans clé d'API, et lien d'itinéraire qui ouvre l'appli Maps sur mobile.
+const embedUrl = `https://maps.google.com/maps?q=${query}&z=16&hl=fr&output=embed`;
+const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${query}`;
+---
+
+<div class="map-card reveal">
+  <div class="map-card-bar">
+    <span class="map-card-pin" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.6"/></svg>
+    </span>
+    <address class="map-card-address">
+      <span class="map-card-street">{streetAddress}</span>
+      <span class="map-card-city">{addressLocality}, {addressRegion}, {postalCode}</span>
+    </address>
+    <a href={directionsUrl} class="btn btn-primary map-card-btn" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+      Itinéraire
+    </a>
+  </div>
+
+  <div class="map-card-frame">
+    <iframe
+      src={embedUrl}
+      title={`Carte : ${site.name}, ${streetAddress}, ${addressLocality}`}
+      loading="lazy"
+      referrerpolicy="no-referrer-when-downgrade"
+      allowfullscreen
+    ></iframe>
+  </div>
+</div>
+
+<style>
+  .map-card {
+    margin-top: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    background: var(--card-bg);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  /* La carte s'affiche au-dessus, la barre d'adresse en dessous. */
+  .map-card-frame {
+    order: -1;
+    position: relative;
+    height: 240px;
+  }
+
+  @media (min-width: 720px) {
+    .map-card-frame { height: 320px; }
+  }
+
+  .map-card-frame iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  .map-card-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.8rem 1rem;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  @media (min-width: 720px) {
+    .map-card-bar { padding: 0.9rem 1.25rem; gap: 0.9rem; }
+  }
+
+  .map-card-pin {
+    display: none;
+    flex-shrink: 0;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .map-card-pin svg { width: 18px; height: 18px; }
+
+  @media (min-width: 420px) {
+    .map-card-pin { display: grid; }
+  }
+
+  .map-card-address {
+    flex: 1;
+    min-width: 0;
+    font-style: normal;
+    line-height: 1.3;
+  }
+
+  .map-card-street {
+    display: block;
+    font-family: var(--font-serif);
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .map-card-city {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  .map-card-btn {
+    flex-shrink: 0;
+    padding: 0.55rem 1rem;
+    font-size: 0.82rem;
+    gap: 0.4rem;
+  }
+  .map-card-btn svg { width: 14px; height: 14px; }
+</style>
