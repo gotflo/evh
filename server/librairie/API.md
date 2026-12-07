@@ -365,7 +365,8 @@ Liens envoyés par courriel : `LIBRAIRIE_URL/librairie-gestion.html#/jeton/<JETO
 | GET | `pouls` | session | `{"ok":true,"commandes":n,"catalogue":n,"stock":n,"compta":n,"reglages":n,"equipe":n,"messages":n,"non_vues":n,"a_preparer":n,"messages_non_lus":n,"jour":"2026-12-01","derniere":{"id","reference","client","total_cents","cree_le"}\|null}` ou `304` |
 | GET | `tableau` (`?periode=jour\|semaine\|mois\|annee`) | `tableau.voir` | voir ci-dessous |
 
-`a_preparer` = commandes `recue` ; `non_vues` = commandes jamais ouvertes ;
+`derniere` = dernière commande en ligne ou par téléphone (les ventes au comptoir
+n'y figurent pas : rien à annoncer) ; `a_preparer` = commandes `recue` ; `non_vues` = commandes jamais ouvertes ;
 `messages_non_lus` = messages de clients non lus par l'équipe.
 
 ```json

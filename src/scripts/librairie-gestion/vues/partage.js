@@ -76,7 +76,7 @@ function indicatifAdapte(entree, textes) {
  * placeholder : un texte, ou une liste du plus long au plus court (le plus long
  * qui tient est montré ; le libellé accessible reste etiquette).
  */
-export function champRecherche({ valeur = '', placeholder = 'Rechercher', etiquette = 'Rechercher', surSaisie, delai = 280, autofocus = false } = {}) {
+export function champRecherche({ valeur = '', placeholder = 'Rechercher', etiquette = 'Rechercher', surSaisie, surEntree, delai = 280, autofocus = false } = {}) {
   let minuterie = 0;
   const textes = Array.isArray(placeholder) ? placeholder : [placeholder];
   const entree = h('input', {
@@ -96,8 +96,12 @@ export function champRecherche({ valeur = '', placeholder = 'Rechercher', etique
   });
   entree.addEventListener('keydown', (evenement) => {
     if (evenement.key === 'Enter') {
+      // Entrée (ou la douchette, qui finit par Entrée) n'envoie jamais le
+      // formulaire qui contient la recherche : réception, inventaire, commande.
+      evenement.preventDefault();
       clearTimeout(minuterie);
       surSaisie?.(entree.value.trim());
+      surEntree?.(entree.value.trim());
     }
   });
   if (textes.length > 1) indicatifAdapte(entree, textes);

@@ -21,7 +21,7 @@ final class PoulsControleur extends Controleur
             "SELECT (SELECT COUNT(*) FROM lib_commandes WHERE vue_le IS NULL) AS non_vues,
                     (SELECT COUNT(*) FROM lib_commandes WHERE statut = 'recue') AS a_preparer,
                     (SELECT COUNT(*) FROM lib_messages WHERE auteur = 'client' AND lu_le IS NULL) AS messages_non_lus,
-                    (SELECT MAX(id) FROM lib_commandes) AS derniere_id"
+                    (SELECT MAX(id) FROM lib_commandes WHERE canal <> 'comptoir') AS derniere_id"
         );
         $derniere = null;
         if ($nombres['derniere_id'] !== null) {

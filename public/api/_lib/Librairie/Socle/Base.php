@@ -140,8 +140,9 @@ final class Base
      * Exécute $fonction dans une transaction (ou dans celle déjà ouverte).
      * Les tâches notées par apresCommit() ne partent qu'après le COMMIT.
      *
-     * Un interblocage (erreur MySQL 1213) ou une attente de verrou trop longue
-     * (1205) annule la transaction : elle est relancée depuis le début, trois
+     * Un interblocage (erreur MySQL 1213), une attente de verrou trop longue
+     * (1205) ou, sous MariaDB en REPEATABLE READ, une ligne modifiée depuis le
+     * début de la transaction (1020) annule la transaction : elle est relancée depuis le début, trois
      * fois au plus, après une courte pause au hasard. $fonction doit donc
      * pouvoir être rejouée : ses effets hors base passent par apresCommit(),
      * vidé à chaque essai.
@@ -185,18 +186,22 @@ final class Base
         return $resultat;
     }
 
-    /** Interblocage (1213) ou attente de verrou dépassée (1205) : la transaction peut être rejouée. */
+    /**
+     * Interblocage (1213), attente de verrou dépassée (1205) ou ligne changée
+     * depuis la lecture (1020, MariaDB 11.6 et plus avec
+     * innodb_snapshot_isolation en REPEATABLE READ) : la transaction peut être rejouée.
+     */
     public static function estConflitDeVerrou(\Throwable $e): bool
     {
         if (!$e instanceof \PDOException) {
             return false;
         }
         $code = (int) ($e->errorInfo[1] ?? 0);
-        if ($code === 0 && preg_match('/\b(1213|1205)\b/',$e->getMessage(), $m)) {
+        if ($code === 0 && preg_match('/\b(1213|1205|1020)\b/', $e->getMessage(), $m)) {
             $code = (int) $m[1];
         }
 
-        return $code === 1213 || $code === 1205;
+        return $code === 1213 || $code === 1205 || $code === 1020;
     }
 
     /** Lance $tache après le COMMIT, ou tout de suite hors transaction. */

@@ -20,7 +20,7 @@ import {
 import { modaleFormulaire, ouvrirModale, confirmer } from '../ui/modale.js';
 import { succes } from '../ui/toasts.js';
 import { traiterErreur } from '../ui/erreurs.js';
-import { decalerJour } from '../calculs.js';
+import { decalerJour, estIsbn, normaliserIsbn } from '../calculs.js';
 import { champRecherche } from './partage.js';
 
 export function monter(conteneur) {
@@ -57,7 +57,22 @@ export function monter(conteneur) {
       etiquette: 'Chercher un livre reçu',
       delai: 100,
       surSaisie: (q) => montrerResultats(q),
+      surEntree: (q) => {
+        // Code-barres lu ou un seul livre trouvé : ajouté tout de suite.
+        const parIsbn = estIsbn(q) ? livres.find((l) => l.isbn && normaliserIsbn(l.isbn) === normaliserIsbn(q)) : null;
+        const trouves = chercher(q);
+        const livre = parIsbn || (trouves.length === 1 ? trouves[0] : null);
+        if (!livre) return;
+        ajouter(livre);
+        recherche.entree.value = '';
+        remplacer(zoneResultats);
+      },
     });
+
+    function chercher(q) {
+      const cle = normaliser(q);
+      return cle ? livres.filter((l) => normaliser(`${l.titre} ${l.auteur?.nom || ''} ${l.isbn || ''}`).includes(cle)).slice(0, 8) : [];
+    }
 
     function montrerResultats(q) {
       const cle = normaliser(q);
@@ -65,7 +80,7 @@ export function monter(conteneur) {
         remplacer(zoneResultats);
         return;
       }
-      const trouves = livres.filter((l) => normaliser(`${l.titre} ${l.auteur?.nom || ''} ${l.isbn || ''}`).includes(cle)).slice(0, 8);
+      const trouves = chercher(q);
       remplacer(zoneResultats, trouves.length
         ? trouves.map((l) => h('button', {
           type: 'button',
