@@ -2450,3 +2450,27 @@ main { position: relative; z-index: 1; }
 }
 .donate-notice strong { color: var(--bg-start); }
 .donate-notice a { color: var(--bg-start); font-weight: 600; }
+.donate-notice.is-ok {
+  background: rgba(13, 95, 87, 0.10);
+  border-color: rgba(13, 95, 87, 0.32);
+  color: #123c37;
+}
+.donate-notice.is-error {
+  background: rgba(176, 58, 46, 0.08);
+  border-color: rgba(176, 58, 46, 0.28);
+  color: #7a2b23;
+}
+.donate-notice.is-error a { color: #7a2b23; }
+
+/* ----- Zone PayPal ----- */
+#paypal-button-container { margin-top: 0.25rem; }
+.donate-secure {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.85rem;
+  font-size: 0.78rem;
+  color: #7a857f;
+  line-height: 1.4;
+}
+.donate-secure svg { width: 14px; height: 14px; flex-shrink: 0; }
