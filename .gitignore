@@ -25,3 +25,9 @@ pnpm-debug.log*
 .vscode/
 .idea/
 *.swp
+
+# couvertures publiees par la gestion de la librairie (en production : public_html/medias/librairie, a ne jamais effacer)
+public/medias/librairie/
+
+# Outils locaux, jamais en ligne
+.claude/

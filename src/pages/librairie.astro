@@ -1,0 +1,193 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import NavLibrairie from '../components/librairie/NavLibrairie.astro';
+import CommunLibrairie from '../components/librairie/CommunLibrairie.astro';
+import Icone from '../components/librairie/Icone.astro';
+import '../styles/librairie.css';
+
+const etapes = [
+  {
+    icone: 'livres',
+    titre: 'Choisissez',
+    texte: 'Parcourez le catalogue et mettez de côté les livres qui vous parlent.',
+  },
+  {
+    icone: 'courriel',
+    titre: 'Réservez',
+    texte: 'Laissez vos coordonnées. Vous recevez une confirmation et un lien pour suivre votre commande.',
+  },
+  {
+    icone: 'lieu',
+    titre: 'Récupérez à l\'église',
+    texte: 'Nous vous écrivons quand tout est prêt. Vous passez prendre vos livres et vous réglez sur place.',
+  },
+];
+---
+
+<BaseLayout
+  title="Librairie | Église Vases d'Honneur Chicoutimi"
+  description="Des livres pour grandir dans la foi, à réserver en ligne et à récupérer à l'Église Vases d'Honneur de Chicoutimi : enseignements de l'Apôtre Mohammed Sanogo, de la Pasteure Lilliane Sanogo et de la collection Vases d'Honneur."
+  active="librairie"
+  bodyClass="page-lib page-lib-vitrine"
+>
+  <section class="lib-entete" aria-labelledby="lib-titre">
+    <div class="lib-cadre">
+      <NavLibrairie actif="catalogue" />
+
+      <div class="lib-annonce" data-lib="fermee" role="status" hidden>
+        <Icone nom="info" taille={22} />
+        <div>
+          <p class="lib-annonce-titre">Les réservations sont en pause</p>
+          <p class="lib-annonce-texte" data-lib="fermee-texte">La librairie fait une petite pause. Le catalogue reste consultable, et les réservations reprendront bientôt.</p>
+        </div>
+      </div>
+      <div class="lib-annonce" data-lib="avis-alerte" hidden>
+        <Icone nom="cloche" taille={22} />
+        <div>
+          <p class="lib-annonce-titre" data-lib="avis-alerte-titre"></p>
+          <p class="lib-annonce-texte" data-lib="avis-alerte-texte"></p>
+        </div>
+      </div>
+
+      <div class="lib-accueil" data-lib="accueil">
+        <div class="lib-accueil-texte">
+          <p class="lib-surtitre">La librairie de l'église</p>
+          <h1 class="lib-titre" id="lib-titre">Des livres pour <span class="accent">grandir dans la foi</span></h1>
+          <p class="lib-chapo">
+            Les enseignements de l'Apôtre Mohammed Sanogo, de la Pasteure Lilliane Sanogo et de la collection
+            Vases d'Honneur. Réservez en ligne, récupérez vos livres à l'église.
+          </p>
+          <div class="lib-accueil-actions">
+            <a class="btn btn-primary" href="#catalogue">
+              Voir les livres
+              <Icone nom="chevronBas" taille={18} />
+            </a>
+            <a class="btn btn-ghost" href="/librairie-commandes.html">Mes commandes</a>
+          </div>
+        </div>
+
+        <aside class="lib-vedette" data-lib="vedette" aria-labelledby="lib-vedette-titre" aria-busy="true">
+          <div class="lib-vedette-carte lib-squelette-bloc">
+            <div class="lib-vedette-couv"><div class="lib-couv lib-squelette"></div></div>
+            <div class="lib-vedette-texte">
+              <p class="lib-surtitre" id="lib-vedette-titre">Livre du moment</p>
+              <span class="lib-squelette lib-squelette-ligne lib-squelette-ligne--titre"></span>
+              <span class="lib-squelette lib-squelette-ligne"></span>
+              <span class="lib-squelette lib-squelette-ligne lib-squelette-ligne--court"></span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section class="lib-section lib-comment" aria-labelledby="lib-comment-titre">
+    <div class="lib-cadre">
+      <h2 class="lib-section-titre lib-section-titre--petit" id="lib-comment-titre">Comment ça marche</h2>
+      <ol class="lib-comment-etapes">
+        {etapes.map((etape, i) => (
+          <li class="lib-comment-etape reveal" data-delay={String(i * 100)}>
+            <span class="lib-comment-icone"><Icone nom={etape.icone} taille={24} /></span>
+            <div>
+              <h3><span class="lib-comment-numero">{i + 1}.</span> {etape.titre}</h3>
+              <p>{etape.texte}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <section class="lib-section lib-catalogue" id="catalogue" aria-labelledby="lib-catalogue-titre">
+    <div class="lib-cadre">
+      <div class="lib-section-tete">
+        <h2 class="lib-section-titre" id="lib-catalogue-titre">Le <span class="accent">catalogue</span></h2>
+        <p class="lib-section-sous-titre" data-lib="total" aria-live="polite"></p>
+      </div>
+
+      <form class="lib-outils" data-lib="outils" role="search" aria-label="Chercher dans le catalogue">
+        <div class="lib-recherche">
+          <label class="sr-only" for="lib-q">Chercher un livre</label>
+          <Icone nom="recherche" taille={20} classe="lib-recherche-icone" />
+          <input
+            id="lib-q"
+            name="q"
+            type="search"
+            enterkeyhint="search"
+            autocomplete="off"
+            spellcheck="false"
+            maxlength="100"
+            placeholder="Titre, auteur, collection, ISBN"
+          />
+          <button type="button" class="lib-recherche-effacer" data-lib="effacer-q" aria-label="Effacer la recherche" hidden>
+            <Icone nom="fermer" taille={18} />
+          </button>
+        </div>
+
+        <button type="button" class="lib-filtres-bouton" data-lib="filtres-bouton" aria-expanded="false" aria-controls="lib-filtres">
+          <Icone nom="filtres" taille={20} />
+          <span class="lib-filtres-texte">Filtres</span>
+          <span class="lib-compte lib-compte--discret" data-lib="filtres-nombre" hidden>0</span>
+        </button>
+
+        <div class="lib-filtres" id="lib-filtres" data-lib="filtres">
+          <div class="lib-select" data-lib="groupe-categorie" hidden>
+            <label for="lib-categorie">Catégorie</label>
+            <select id="lib-categorie" name="categorie"><option value="">Toutes</option></select>
+          </div>
+          <div class="lib-select" data-lib="groupe-auteur" hidden>
+            <label for="lib-auteur">Auteur</label>
+            <select id="lib-auteur" name="auteur"><option value="">Tous</option></select>
+          </div>
+          <div class="lib-select" data-lib="groupe-collection" hidden>
+            <label for="lib-collection">Collection</label>
+            <select id="lib-collection" name="collection"><option value="">Toutes</option></select>
+          </div>
+          <div class="lib-select">
+            <label for="lib-dispo">Disponibilité</label>
+            <select id="lib-dispo" name="dispo"><option value="">Toutes</option></select>
+          </div>
+          <div class="lib-select">
+            <label for="lib-tri">Trier par</label>
+            <select id="lib-tri" name="tri"></select>
+          </div>
+        </div>
+      </form>
+
+      <div class="lib-filtres-actifs" data-lib="filtres-actifs" hidden></div>
+
+      <div class="lib-rang" data-lib="rang-nouveautes" hidden>
+        <h3 class="lib-rang-titre">Nouveautés</h3>
+        <div class="lib-defile" data-lib="liste-nouveautes"></div>
+      </div>
+
+      <div class="lib-rang" data-lib="rang-a-paraitre" hidden>
+        <h3 class="lib-rang-titre">À paraître</h3>
+        <p class="lib-rang-texte">Réservez-les dès maintenant : ils vous seront mis de côté à leur sortie.</p>
+        <div class="lib-defile" data-lib="liste-a-paraitre"></div>
+      </div>
+
+      <div class="lib-tous">
+        <h3 class="lib-rang-titre" data-lib="titre-tous">Tous les livres</h3>
+        <div class="lib-grille" data-lib="grille" aria-busy="true">
+          {Array.from({ length: 8 }, () => (
+            <div class="lib-carte lib-carte--squelette" aria-hidden="true">
+              <div class="lib-carte-visuel"><div class="lib-couv lib-squelette"></div></div>
+              <div class="lib-carte-corps">
+                <span class="lib-squelette lib-squelette-ligne"></span>
+                <span class="lib-squelette lib-squelette-ligne lib-squelette-ligne--court"></span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div class="lib-etat" data-lib="etat" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <CommunLibrairie />
+
+  <script>
+    import '../scripts/librairie/vitrine.js';
+  </script>
+</BaseLayout>

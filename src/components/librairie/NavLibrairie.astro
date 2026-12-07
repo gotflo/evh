@@ -1,0 +1,40 @@
+---
+// Petite navigation propre à la librairie, en tête de chacune de ses pages.
+// Sans JavaScript, le message ci-dessous s'affiche et librairie.css masque les
+// squelettes (@media (scripting: none)) : aucun style en ligne, la CSP n'en a
+// pas besoin.
+import Icone from './Icone.astro';
+
+interface Props {
+  actif?: 'catalogue' | 'commandes' | 'panier' | null;
+}
+
+const { actif = null } = Astro.props;
+const courant = (cle: string) => (actif === cle ? 'page' : undefined);
+---
+
+<nav class="lib-nav" aria-label="Librairie">
+  <a class="lib-nav-marque" href="/librairie.html" aria-current={courant('catalogue')}>
+    <Icone nom="livre" taille={20} />
+    <span class="lib-nav-marque-texte">La librairie</span>
+  </a>
+  <div class="lib-nav-liens">
+    <a class="lib-nav-lien lib-nav-lien--catalogue" href="/librairie.html#catalogue">Catalogue</a>
+    <a class="lib-nav-lien" href="/librairie-commandes.html" aria-current={courant('commandes')}>Mes commandes</a>
+    <a class="lib-nav-panier" href="/librairie-panier.html" data-lib-ouvrir-panier aria-current={courant('panier')} aria-label="Panier">
+      <Icone nom="panier" taille={20} />
+      <span class="lib-nav-panier-texte" aria-hidden="true">Panier</span>
+      <span class="lib-compte" data-lib-compte hidden>0</span>
+    </a>
+  </div>
+</nav>
+
+<noscript>
+  <div class="lib-sans-js">
+    <p>
+      La librairie a besoin de JavaScript pour afficher les livres et prendre les réservations.
+      Pour réserver un livre, écrivez-nous à <a href="mailto:contact@evhca.com">contact@evhca.com</a>
+      ou appelez-nous au <a href="tel:+14383503229">(438) 350-3229</a>.
+    </p>
+  </div>
+</noscript>

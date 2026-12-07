@@ -29,11 +29,19 @@ final class Mailer
             $mail->CharSet = PHPMailer::CHARSET_UTF8;
             $mail->Encoding = PHPMailer::ENCODING_BASE64;
 
-            $from = $this->config->get('MAIL_FROM');
+            $from = $message->from ?? $this->config->get('MAIL_FROM');
             if ($from === '') {
                 throw new \RuntimeException('MAIL_FROM manquant dans evh_private/.env');
             }
-            $mail->setFrom($from, $this->config->get('MAIL_FROM_NAME', "Vases d'Honneur Chicoutimi"));
+            $mail->setFrom($from, $message->fromName ?? $this->config->get('MAIL_FROM_NAME', "Vases d'Honneur Chicoutimi"));
+
+            // En-têtes supplémentaires : nom et valeur sur une seule ligne.
+            foreach ($message->headers as $name => $value) {
+                if (!preg_match('/^[A-Za-z][A-Za-z0-9-]*$/', $name) || preg_match('/[\r\n]/', $value)) {
+                    throw new \RuntimeException('En-tête de courriel invalide : ' . $name);
+                }
+                $mail->addCustomHeader($name, $value);
+            }
 
             foreach ($message->to as $address) {
                 $mail->addAddress($address);

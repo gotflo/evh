@@ -1,10 +1,21 @@
 // Plan du site pour les moteurs de recherche, généré au build (dist/sitemap.xml).
 // Toutes les pages de src/pages y figurent, sauf celles listées dans EXCLUS.
 
-const EXCLUS = new Set(['404']);
+// Les pages de la librairie qui dépendent d'une personne (panier, suivi, commandes)
+// ou de l'équipe (gestion) n'ont rien à faire dans les résultats de recherche. Les
+// fiches des livres ont leur propre plan, servi par api/librairie/public.php?r=sitemap.
+const EXCLUS = new Set([
+  '404',
+  'librairie-livre',
+  'librairie-panier',
+  'librairie-suivi',
+  'librairie-commandes',
+  'librairie-introuvable',
+  'librairie-gestion',
+]);
 
 // Pages les plus importantes en premier, avec leur priorité relative.
-const PRIORITES = { index: '1.0', 'nos-eglises': '0.8', histoire: '0.8', ministeres: '0.8', eden: '0.7' };
+const PRIORITES = { index: '1.0', 'nos-eglises': '0.8', histoire: '0.8', ministeres: '0.8', eden: '0.7', librairie: '0.7' };
 
 export function GET({ site }) {
   const pages = Object.keys(import.meta.glob('./*.astro'))

@@ -1,6 +1,6 @@
 ﻿---
 export interface Props {
-  active?: 'accueil' | 'histoire' | 'nos-eglises' | 'ministeres' | 'eden' | 'galerie' | 'tribus' | 'don';
+  active?: 'accueil' | 'histoire' | 'nos-eglises' | 'ministeres' | 'eden' | 'galerie' | 'tribus' | 'don' | 'librairie';
 }
 const { active } = Astro.props;
 const whoActive = active === 'histoire' || active === 'nos-eglises';
@@ -32,6 +32,7 @@ const whoActive = active === 'histoire' || active === 'nos-eglises';
 
         <li><a href="/ministeres.html" class={active === 'ministeres' ? 'active' : ''}>Ministères</a></li>
         <li><a href="/eden.html" class={active === 'eden' ? 'active' : ''}>Eden</a></li>
+        <li><a href="/librairie.html" class={active === 'librairie' ? 'active' : ''}>Librairie</a></li>
         <li><a href="/tribus.html" class={active === 'tribus' ? 'active' : ''}>Carte des tribus</a></li>
         <li><a href="/galerie.html" class={active === 'galerie' ? 'active' : ''}>Galerie</a></li>
         <li><a href="/#horaires">Nous rejoindre</a></li>
@@ -49,15 +50,32 @@ const whoActive = active === 'histoire' || active === 'nos-eglises';
   </div>
 </header>
 
-<div class="nav-mobile" id="nav-mobile" aria-hidden="true">
+<div class="nav-mobile" id="nav-mobile" aria-hidden="true" inert>
   <a href="/">Accueil</a>
   <a href="/histoire.html">Notre histoire</a>
   <a href="/nos-eglises.html">Nos églises</a>
   <a href="/ministeres.html">Ministères</a>
   <a href="/eden.html">Eden</a>
+  <a href="/librairie.html">Librairie</a>
   <a href="/tribus.html">Carte des tribus</a>
   <a href="/galerie.html">Galerie</a>
   <a href="/#horaires">Nous rejoindre</a>
   <a href="/#contact">Contact</a>
   <a href="/faire-un-don.html" class="nav-cta">Faire un don</a>
 </div>
+
+<style is:global>
+  /* Neuf liens depuis l'ajout de la librairie. Au-delà de 1288 px, la barre ne
+     s'élargit plus (1240 px de contenu) : les liens sont donc un peu resserrés
+     sur tous les écrans larges, et davantage juste avant le menu burger. */
+  @media (min-width: 1201px) {
+    .nav .nav-inner { gap: 0.75rem; }
+    .nav .nav-links { gap: 0.05rem; }
+    .nav .nav-links a { padding: 0.6rem 0.55rem; font-size: 0.86rem; }
+    .nav .nav-cta { padding: 0.62rem 1.05rem; }
+  }
+
+  @media (min-width: 1201px) and (max-width: 1300px) {
+    .nav .nav-links a { padding-left: 0.45rem; padding-right: 0.45rem; }
+  }
+</style>

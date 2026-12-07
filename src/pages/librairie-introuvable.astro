@@ -1,0 +1,43 @@
+---
+// Fiche d'un livre introuvable (adresse fausse, livre retiré ou remis en
+// brouillon). En production, /librairie/<slug> sert ce fichier avec le statut
+// 404 (PageLivre.php). Jamais indexée, absente du plan du site.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import NavLibrairie from '../components/librairie/NavLibrairie.astro';
+import CommunLibrairie from '../components/librairie/CommunLibrairie.astro';
+import Icone from '../components/librairie/Icone.astro';
+import '../styles/librairie.css';
+---
+
+<BaseLayout
+  title="Livre introuvable | Librairie Vases d'Honneur Chicoutimi"
+  description="Ce livre n'est plus au catalogue de la librairie de l'Église Vases d'Honneur Chicoutimi."
+  active="librairie"
+  bodyClass="page-lib page-lib-introuvable"
+  noindex
+>
+  <section class="lib-entete lib-entete--court">
+    <div class="lib-cadre">
+      <NavLibrairie />
+
+      <div class="lib-etat lib-etat--page">
+        <Icone nom="livre" taille={40} classe="lib-etat-icone" />
+        <h1 class="lib-etat-titre">Ce livre n'est plus au catalogue</h1>
+        <p>
+          Il a peut-être été retiré de la vente, ou l'adresse du lien est incomplète.
+          Vous trouverez tous nos livres dans le catalogue.
+        </p>
+        <div class="lib-etat-actions">
+          <a class="btn btn-primary" href="/librairie.html">Voir le catalogue</a>
+          <a class="btn btn-ghost" href="/">Accueil</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <CommunLibrairie />
+
+  <script>
+    import '../scripts/librairie/introuvable.js';
+  </script>
+</BaseLayout>

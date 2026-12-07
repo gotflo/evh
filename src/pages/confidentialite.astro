@@ -1,0 +1,203 @@
+---
+// Politique de confidentialité (Loi 25, Québec). Décrit exactement ce que la
+// librairie recueille ; à relire avec l'église si le fonctionnement change.
+// Page de texte : elle a sa propre petite feuille de style au lieu de toute la
+// feuille de la librairie (voir politique.css).
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../components/librairie/politique.css';
+
+const miseAJour = '5 décembre 2026';
+---
+
+<BaseLayout
+  title="Politique de confidentialité | Église Vases d'Honneur Chicoutimi"
+  description="Ce que la librairie de l'Église Vases d'Honneur Chicoutimi recueille quand vous réservez un livre, pourquoi, combien de temps, et vos droits."
+  bodyClass="page-politique"
+>
+  <section class="page-hero pol-hero">
+    <p class="breadcrumb"><a href="/">Accueil</a> <span aria-hidden="true">/</span> Confidentialité</p>
+    <h1>Politique de <span class="accent">confidentialité</span></h1>
+    <p class="page-hero-lead">
+      Ce que nous recueillons quand vous utilisez la librairie en ligne, pourquoi nous le faisons,
+      combien de temps nous le gardons, et comment exercer vos droits.
+    </p>
+    <p class="pol-date">Mise à jour le {miseAJour}</p>
+  </section>
+
+  <section class="pol-section">
+    <div class="pol-cadre">
+      <nav class="pol-sommaire" aria-label="Sommaire">
+        <p class="pol-sommaire-titre">Sommaire</p>
+        <ol>
+          <li><a href="#responsable">Qui est responsable</a></li>
+          <li><a href="#recueilli">Ce que nous recueillons</a></li>
+          <li><a href="#pourquoi">Pourquoi</a></li>
+          <li><a href="#duree">Combien de temps</a></li>
+          <li><a href="#acces">Qui y a accès</a></li>
+          <li><a href="#appareil">Sur votre appareil</a></li>
+          <li><a href="#droits">Vos droits</a></li>
+          <li><a href="#securite">Sécurité</a></li>
+        </ol>
+      </nav>
+
+      <div class="pol-texte">
+        <p>
+          La librairie de l'Église Vases d'Honneur Chicoutimi permet de réserver des livres en ligne et de les
+          récupérer à l'église. Pour cela, nous avons besoin de quelques renseignements personnels. Nous en
+          demandons le moins possible, et nous ne les vendons ni ne les louons à personne.
+        </p>
+
+        <h2 id="responsable">Qui est responsable</h2>
+        <p>
+          La personne responsable de la protection des renseignements personnels est la personne ayant la plus
+          haute autorité au sein de l'église, conformément à la Loi 25 (Loi sur la protection des renseignements
+          personnels dans le secteur privé, Québec).
+        </p>
+        <p>
+          Pour toute question ou demande : <a href="mailto:contact@evhca.com">contact@evhca.com</a>,
+          ou par la poste à l'Église Vases d'Honneur Chicoutimi, 70 Rue Racine Est, Chicoutimi (Québec) G7H 1P6.
+        </p>
+
+        <h2 id="recueilli">Ce que nous recueillons</h2>
+        <ul>
+          <li>
+            <strong>Vos coordonnées</strong> quand vous réservez : prénom, nom, adresse courriel et numéro de
+            téléphone.
+          </li>
+          <li>
+            <strong>Vos commandes</strong> : livres, quantités, prix, mode de retrait, mode de paiement prévu,
+            paiements reçus, et le mot que vous laissez à la librairie s'il y a lieu.
+          </li>
+          <li><strong>Vos messages</strong> échangés avec la librairie au sujet d'une commande.</li>
+          <li>
+            <strong>Vos alertes</strong> « Prévenez-moi » : le livre attendu et votre adresse courriel. Si vous
+            n'êtes pas connecté à « Mes commandes » avec cette adresse, un premier courriel vous demande de
+            confirmer la demande. Sans cette confirmation, l'alerte n'est pas activée et nous ne vous écrivons
+            plus.
+          </li>
+          <li>
+            <strong>Votre adresse IP</strong>, jamais telle quelle : elle est transformée par une empreinte
+            (un calcul à sens unique) qui ne permet pas de la retrouver. Cette empreinte sert uniquement à
+            repérer les abus, comme un trop grand nombre de demandes en peu de temps.
+          </li>
+          <li>
+            <strong>Des cookies techniques de session</strong>, indispensables au fonctionnement :
+            un cookie vous garde connecté à « Mes commandes ». Aucun cookie publicitaire, aucun outil de
+            mesure d'audience.
+          </li>
+        </ul>
+
+        <h2 id="pourquoi">Pourquoi</h2>
+        <ul>
+          <li>Préparer votre commande et vous la remettre.</li>
+          <li>Vous écrire à son sujet : confirmation, commande prête, annulation, reçu, réponse à vos messages.</li>
+          <li>Vous joindre par téléphone si un détail de la commande l'exige.</li>
+          <li>Vous prévenir, une seule fois, quand un livre que vous attendez est disponible.</li>
+          <li>Tenir les comptes de la librairie, comme la loi l'exige.</li>
+          <li>Protéger le service contre les abus.</li>
+        </ul>
+        <p>Vos renseignements ne servent à rien d'autre : pas de publicité, pas de liste d'envoi.</p>
+
+        <h2 id="duree">Combien de temps</h2>
+        <ul>
+          <li>
+            <strong>Commandes et coordonnées qui y sont liées :</strong> le temps exigé par les règles
+            comptables et fiscales (au Québec, en général six ans). Vous pouvez demander l'anonymisation de votre
+            fiche avant la fin de ce délai (voir « Vos droits ») : les écritures comptables restent, sans
+            renseignement personnel.
+          </li>
+          <li>
+            <strong>Copie des courriels envoyés par la librairie :</strong> leur contenu est effacé de notre base
+            de données 90 jours après l'envoi.
+          </li>
+          <li>
+            <strong>Alertes :</strong> une alerte qui n'a pas été confirmée est supprimée après 7 jours. Une
+            alerte qui a servi, ou que vous avez retirée, est supprimée 12 mois plus tard. Vous pouvez la
+            retirer à tout moment, par le lien du courriel ou dans « Mes commandes ».
+          </li>
+          <li>
+            <strong>Empreinte de l'adresse IP</strong> liée à une commande ou au journal d'activité : effacée
+            après 12 mois. Les traces des tentatives de connexion et des demandes de code, ainsi que celles qui
+            empêchent une même commande d'être enregistrée deux fois, sont effacées après 30 jours.
+          </li>
+          <li>
+            <strong>Liens de suivi</strong> envoyés par courriel : valables 180 jours. Le lien qui confirme une
+            alerte est valable 7 jours et ne sert qu'une fois.
+          </li>
+          <li>
+            <strong>Codes de connexion</strong> à « Mes commandes » : valables 10 minutes, utilisables une seule fois.
+          </li>
+          <li>
+            <strong>Session de « Mes commandes » :</strong> elle prend fin après 30 jours sans visite, ou dès
+            que vous vous déconnectez.
+          </li>
+        </ul>
+
+        <h2 id="acces">Qui y a accès</h2>
+        <p>
+          Seule l'équipe de la librairie y a accès : les membres de l'église désignés pour la tenir, chacun
+          selon son rôle (préparation des commandes, caisse, comptabilité). Les actions sensibles de l'équipe
+          sont inscrites dans un journal d'activité, qui garde des identifiants et non vos nom ou adresse.
+        </p>
+        <p>
+          Deux prestataires interviennent pour faire fonctionner le service, sans utiliser vos renseignements
+          à leurs propres fins : notre hébergeur (Hostinger), qui garde le site et sa base de données, et notre
+          service d'envoi de courriels (Brevo), qui achemine les courriels de la librairie.
+        </p>
+        <p>
+          Les polices de caractères du site sont chargées depuis Google Fonts, ce qui transmet à Google votre
+          adresse IP, comme sur la plupart des sites.
+        </p>
+
+        <h2 id="appareil">Sur votre appareil</h2>
+        <p>
+          Votre panier est gardé dans votre navigateur, sur cet appareil seulement. Pour vérifier les prix et la
+          disponibilité, son contenu (les livres et leurs quantités, rien sur vous) est envoyé au site. Vos
+          coordonnées, elles, ne nous sont envoyées que lorsque vous confirmez une réservation.
+        </p>
+        <p>
+          Si vous cochez « Mémoriser mes coordonnées », elles sont gardées dans votre navigateur, pour vous
+          éviter de les retaper. Pour les effacer, choisissez « Oublier mes coordonnées sur cet appareil » à
+          l'étape des coordonnées, ou videz les données du site dans votre navigateur.
+        </p>
+        <p>
+          Quelques éléments ne vivent que le temps de l'onglet ouvert : après une réservation, la référence de
+          la commande et son lien de suivi, pour la réafficher si vous rechargez la page dans les 10 minutes ;
+          pendant une connexion à « Mes commandes », l'adresse courriel saisie, pour revenir à la saisie du code
+          pendant 10 minutes. Après une connexion, un simple indicateur, sans aucune donnée, permet au panier de
+          vous proposer vos coordonnées ; il disparaît quand vous vous déconnectez.
+        </p>
+
+        <h2 id="droits">Vos droits</h2>
+        <p>Vous pouvez en tout temps, en écrivant à <a href="mailto:contact@evhca.com">contact@evhca.com</a> :</p>
+        <ul>
+          <li><strong>consulter</strong> les renseignements que nous avons à votre sujet ;</li>
+          <li><strong>les faire corriger</strong> s'ils sont inexacts (votre prénom, nom et téléphone se modifient aussi dans « Mes commandes ») ;</li>
+          <li><strong>retirer votre consentement</strong>, par exemple en retirant une alerte ;</li>
+          <li>
+            <strong>demander l'anonymisation</strong> de votre fiche : vos nom, courriel et téléphone sont alors
+            remplacés dans votre fiche, vos commandes, vos messages et vos alertes. Seules les écritures
+            comptables sont conservées, sans aucun renseignement personnel. Une commande encore en cours doit
+            d'abord être remise ou annulée.
+          </li>
+        </ul>
+        <p>
+          Nous répondons dans un délai de 30 jours. Si notre réponse ne vous satisfait pas, vous pouvez vous
+          adresser à la Commission d'accès à l'information du Québec.
+        </p>
+
+        <h2 id="securite">Sécurité</h2>
+        <p>
+          Les échanges avec le site sont chiffrés. « Mes commandes » fonctionne sans mot de passe, par un code
+          envoyé à votre adresse. L'équipe se connecte avec un mot de passe et un code reçu par courriel. Les
+          liens de suivi, les liens de confirmation des alertes et les codes ne sont jamais conservés en clair
+          dans notre base de données.
+        </p>
+        <p>
+          En cas d'incident touchant vos renseignements et présentant un risque de préjudice sérieux, nous vous
+          en informerons, ainsi que la Commission d'accès à l'information, comme la loi le prévoit.
+        </p>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

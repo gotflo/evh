@@ -17,26 +17,42 @@
   }
 
   /* --------- Menu mobile burger --------- */
+  // Fermé, le menu reste dans la page mais hors de l'écran : inert le retire
+  // aussi du clavier et des lecteurs d'écran. Ouvert, il couvre tout l'écran :
+  // c'est alors le contenu en dessous qui devient inerte.
   const burger = document.querySelector('.nav-burger');
   const mobileMenu = document.querySelector('.nav-mobile');
   if (burger && mobileMenu) {
-    const toggle = () => {
-      const open = burger.classList.toggle('open');
+    const dessous = () => [document.querySelector('body > main'), document.querySelector('body > footer')]
+      .filter((el) => el && !el.inert);
+    let rendusInertes = [];
+    const fixer = (open) => {
+      burger.classList.toggle('open', open);
       mobileMenu.classList.toggle('open', open);
-      document.body.style.overflow = open ? 'hidden' : '';
+      mobileMenu.inert = !open;
+      mobileMenu.setAttribute('aria-hidden', String(!open));
       burger.setAttribute('aria-expanded', String(open));
+      burger.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir le menu');
+      document.body.style.overflow = open ? 'hidden' : '';
+      rendusInertes.forEach((el) => { el.inert = false; });
+      rendusInertes = open ? dessous() : [];
+      rendusInertes.forEach((el) => { el.inert = true; });
     };
-    burger.addEventListener('click', toggle);
+    fixer(false);
+    burger.addEventListener('click', () => fixer(!mobileMenu.classList.contains('open')));
     mobileMenu.querySelectorAll('a').forEach(a => {
-      a.addEventListener('click', () => {
-        burger.classList.remove('open');
-        mobileMenu.classList.remove('open');
-        document.body.style.overflow = '';
-        burger.setAttribute('aria-expanded', 'false');
-      });
+      a.addEventListener('click', () => fixer(false));
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && mobileMenu.classList.contains('open')) toggle();
+      if (e.key !== 'Escape' || !mobileMenu.classList.contains('open')) return;
+      const dedans = mobileMenu.contains(document.activeElement);
+      fixer(false);
+      if (dedans) burger.focus();
+    });
+    // Écran élargi au-delà du menu burger : le menu ouvert se referme.
+    const large = window.matchMedia('(min-width: 1201px)');
+    large.addEventListener('change', () => {
+      if (large.matches && mobileMenu.classList.contains('open')) fixer(false);
     });
   }
 
@@ -76,6 +92,8 @@
           const dot = document.createElement('button');
           dot.className = 'hero-dot' + (i === 0 ? ' active' : '');
           dot.setAttribute('aria-label', `Image ${i + 1}`);
+          // Les points sont dans une zone aria-hidden (images décoratives) : souris seulement.
+          dot.tabIndex = -1;
           dot.addEventListener('click', () => go(i));
           heroDotsWrap.appendChild(dot);
           dots.push(dot);

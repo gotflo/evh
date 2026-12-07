@@ -1,0 +1,213 @@
+---
+// Panier et réservation en étapes, sur une seule page : panier, coordonnées,
+// retrait et paiement, vérification, puis confirmation.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import NavLibrairie from '../components/librairie/NavLibrairie.astro';
+import CommunLibrairie from '../components/librairie/CommunLibrairie.astro';
+import Icone from '../components/librairie/Icone.astro';
+import '../styles/librairie.css';
+
+const etapes = [
+  ['panier', 'Panier'],
+  ['coordonnees', 'Coordonnées'],
+  ['retrait', 'Retrait et paiement'],
+  ['verification', 'Vérification'],
+];
+---
+
+<BaseLayout
+  title="Votre panier | Librairie Vases d'Honneur Chicoutimi"
+  description="Votre panier et votre réservation à la librairie de l'Église Vases d'Honneur Chicoutimi."
+  active="librairie"
+  bodyClass="page-lib page-lib-panier"
+  noindex
+>
+  <section class="lib-entete lib-entete--court">
+    <div class="lib-cadre">
+      <NavLibrairie actif="panier" />
+
+      <div class="lib-page-tete" data-lib="tete">
+        <h1 class="lib-titre lib-titre--page" data-lib="titre-page" tabindex="-1">Votre panier</h1>
+        <ol class="lib-progression" data-lib="progression" aria-label="Étapes de la réservation" hidden>
+          {etapes.map(([cle, nom], i) => (
+            <li class="lib-progression-etape" data-etape={cle}>
+              <span class="lib-progression-numero" aria-hidden="true">{i + 1}</span>
+              <span class="lib-progression-nom">{nom}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      <div class="lib-annonce" data-lib="fermee" role="status" hidden>
+        <Icone nom="info" taille={22} />
+        <div>
+          <p class="lib-annonce-titre">Les réservations sont en pause</p>
+          <p class="lib-annonce-texte" data-lib="fermee-texte">La librairie fait une petite pause. Votre panier reste enregistré sur cet appareil : vous pourrez réserver dès la reprise.</p>
+        </div>
+      </div>
+
+      <div class="lib-reservation" data-lib="reservation">
+        <div class="lib-reservation-principal">
+
+          <!-- Étape 1 : le panier -->
+          <section class="lib-etape-bloc" data-etape="panier" aria-label="Livres du panier">
+            <div data-lib="messages"></div>
+            <ul class="lib-lignes lib-lignes--page" data-lib="lignes" aria-busy="true">
+              {Array.from({ length: 2 }, () => (
+                <li class="lib-ligne lib-ligne--squelette" aria-hidden="true">
+                  <div class="lib-ligne-couv"><div class="lib-couv lib-squelette"></div></div>
+                  <div class="lib-ligne-texte">
+                    <span class="lib-squelette lib-squelette-ligne"></span>
+                    <span class="lib-squelette lib-squelette-ligne lib-squelette-ligne--court"></span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div class="lib-etat" data-lib="vide" hidden>
+              <Icone nom="livres" taille={40} classe="lib-etat-icone" />
+              <p class="lib-etat-titre">Votre panier est vide.</p>
+              <p>Choisissez vos livres dans le catalogue : ils vous attendront ici.</p>
+              <a class="btn btn-primary" href="/librairie.html#catalogue">Parcourir les livres</a>
+            </div>
+          </section>
+
+          <!-- Étape 2 : coordonnées -->
+          <form class="lib-etape-bloc lib-form" data-etape="coordonnees" data-lib="form-coordonnees" novalidate hidden aria-labelledby="lib-titre-coordonnees">
+            <h2 class="lib-etape-titre" id="lib-titre-coordonnees" tabindex="-1">Vos coordonnées</h2>
+            <p class="lib-etape-intro">Pour vous confirmer la réservation et vous prévenir quand elle sera prête.</p>
+            <p class="lib-etape-connecte" data-lib="connecte" hidden></p>
+
+            <div class="lib-champs-duo">
+              <div class="lib-champ">
+                <label for="lib-prenom">Prénom</label>
+                <input id="lib-prenom" name="prenom" type="text" autocomplete="given-name" maxlength="60" required aria-describedby="lib-prenom-erreur" />
+                <p class="lib-champ-erreur" id="lib-prenom-erreur"></p>
+              </div>
+              <div class="lib-champ">
+                <label for="lib-nom">Nom</label>
+                <input id="lib-nom" name="nom" type="text" autocomplete="family-name" maxlength="60" required aria-describedby="lib-nom-erreur" />
+                <p class="lib-champ-erreur" id="lib-nom-erreur"></p>
+              </div>
+            </div>
+            <div class="lib-champ">
+              <label for="lib-courriel">Adresse courriel</label>
+              <p class="lib-champ-aide" id="lib-courriel-aide">La confirmation et le lien de suivi arriveront à cette adresse.</p>
+              <input id="lib-courriel" name="courriel" type="email" inputmode="email" autocomplete="email" maxlength="254" required aria-describedby="lib-courriel-aide lib-courriel-erreur" />
+              <p class="lib-champ-erreur" id="lib-courriel-erreur"></p>
+            </div>
+            <div class="lib-champ">
+              <label for="lib-telephone">Téléphone</label>
+              <p class="lib-champ-aide" id="lib-telephone-aide">Au cas où nous aurions besoin de vous joindre au sujet de la commande.</p>
+              <input id="lib-telephone" name="telephone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required aria-describedby="lib-telephone-aide lib-telephone-erreur" />
+              <p class="lib-champ-erreur" id="lib-telephone-erreur"></p>
+            </div>
+            <label class="lib-case">
+              <input type="checkbox" name="memoriser" id="lib-memoriser" />
+              <span>Mémoriser mes coordonnées sur cet appareil pour la prochaine fois</span>
+            </label>
+            <button type="button" class="lib-lien-bouton lib-oublier" data-lib="oublier" hidden>
+              <Icone nom="corbeille" taille={16} />
+              Oublier mes coordonnées sur cet appareil
+            </button>
+            <p class="lib-message-form lib-message-form--succes" data-lib="oublie" role="status" hidden></p>
+
+            <div class="lib-etape-actions">
+              <button type="button" class="lib-lien-bouton" data-lib="retour">
+                <Icone nom="chevronGauche" taille={18} />
+                Retour au panier
+              </button>
+              <button type="submit" class="btn btn-primary">
+                <span class="lib-bouton-texte">Continuer</span>
+                <Icone nom="chevronDroite" taille={18} />
+              </button>
+            </div>
+          </form>
+
+          <!-- Étape 3 : retrait et paiement -->
+          <form class="lib-etape-bloc lib-form" data-etape="retrait" data-lib="form-retrait" novalidate hidden aria-labelledby="lib-titre-retrait">
+            <h2 class="lib-etape-titre" id="lib-titre-retrait" tabindex="-1">Retrait et paiement</h2>
+
+            <fieldset class="lib-choix-groupe" data-erreur="lib-retrait">
+              <legend>Où voulez-vous récupérer vos livres ?</legend>
+              <div class="lib-choix" data-lib="choix-retrait"></div>
+              <p class="lib-champ-erreur" id="lib-retrait-erreur"></p>
+            </fieldset>
+
+            <fieldset class="lib-choix-groupe" data-erreur="lib-paiement">
+              <legend>Comment voulez-vous régler ?</legend>
+              <div class="lib-choix" data-lib="choix-paiement"></div>
+              <p class="lib-champ-erreur" id="lib-paiement-erreur"></p>
+            </fieldset>
+
+            <div class="lib-champ">
+              <label for="lib-note">Un mot pour la librairie <span class="lib-facultatif">(facultatif)</span></label>
+              <p class="lib-champ-aide" id="lib-note-aide">Une précision sur le retrait, une question : l'équipe le lira en préparant votre commande.</p>
+              <textarea id="lib-note" name="note" rows="3" maxlength="500" aria-describedby="lib-note-aide lib-note-erreur"></textarea>
+              <p class="lib-champ-erreur" id="lib-note-erreur"></p>
+            </div>
+
+            <div class="lib-etape-actions">
+              <button type="button" class="lib-lien-bouton" data-lib="retour">
+                <Icone nom="chevronGauche" taille={18} />
+                Retour
+              </button>
+              <button type="submit" class="btn btn-primary">
+                <span class="lib-bouton-texte">Vérifier ma réservation</span>
+                <Icone nom="chevronDroite" taille={18} />
+              </button>
+            </div>
+          </form>
+
+          <!-- Étape 4 : vérification -->
+          <form class="lib-etape-bloc lib-form" data-etape="verification" data-lib="form-verification" novalidate hidden aria-labelledby="lib-titre-verification">
+            <h2 class="lib-etape-titre" id="lib-titre-verification" tabindex="-1">Vérifiez votre réservation</h2>
+            <div class="lib-recap" data-lib="recap"></div>
+
+            <p class="lib-confidentialite">
+              <Icone nom="cadenas" taille={18} />
+              <span>
+                Vos coordonnées servent uniquement à préparer votre commande et à vous écrire à son sujet.
+                Elles ne sont ni vendues ni partagées. Pour en savoir plus, lisez notre
+                <a href="/confidentialite.html">politique de confidentialité</a>.
+              </span>
+            </p>
+
+            <div class="lib-piege" aria-hidden="true">
+              <label for="lib-site-web">Laissez ce champ vide</label>
+              <input id="lib-site-web" name="site_web" type="text" tabindex="-1" autocomplete="off" />
+            </div>
+
+            <p class="lib-message-form" data-lib="erreur-commande" role="alert" hidden></p>
+
+            <div class="lib-etape-actions">
+              <button type="button" class="lib-lien-bouton" data-lib="retour">
+                <Icone nom="chevronGauche" taille={18} />
+                Retour
+              </button>
+              <button type="submit" class="btn btn-primary lib-btn-confirmer" data-lib="confirmer">
+                <span class="lib-bouton-texte">Confirmer la réservation</span>
+              </button>
+            </div>
+            <p class="lib-etape-note">Aucun paiement n'est demandé maintenant.</p>
+          </form>
+        </div>
+
+        <aside class="lib-resume lib-carte-verre" data-lib="resume" aria-labelledby="lib-resume-titre">
+          <h2 class="lib-carte-titre" id="lib-resume-titre">Résumé</h2>
+          <div data-lib="resume-contenu">
+            <span class="lib-squelette lib-squelette-ligne"></span>
+            <span class="lib-squelette lib-squelette-ligne lib-squelette-ligne--court"></span>
+          </div>
+        </aside>
+      </div>
+
+      <section class="lib-confirmation" data-lib="confirmation" tabindex="-1" hidden></section>
+    </div>
+  </section>
+
+  <CommunLibrairie tiroir={false} />
+
+  <script>
+    import '../scripts/librairie/page-panier.js';
+  </script>
+</BaseLayout>

@@ -1,0 +1,84 @@
+/* Politique de confidentialité : petite feuille propre à la page, au lieu de
+   toute la feuille de la librairie. Astro la place avant styles.css : chaque
+   règle qui reprend une classe du site est donc plus précise que celle-ci
+   (.page-hero.pol-hero), et l'ordre de chargement n'a plus d'effet. */
+
+/* Textes secondaires plus lisibles que ceux du site : 4,5:1 au moins sur le
+   haut clair du dégradé (même réglage que la librairie). */
+.page-politique {
+  --text-muted: rgba(255, 255, 255, 0.86);
+  --text-soft: rgba(255, 255, 255, 0.8);
+  /* Or des liens dans le texte : 4,5:1 sur le fond le plus clair mesuré. */
+  --pol-or-texte: #f9db72;
+}
+
+.page-hero.pol-hero { padding-bottom: 2rem; }
+.page-hero.pol-hero .breadcrumb { flex-wrap: wrap; justify-content: center; }
+.page-hero.pol-hero .breadcrumb a { display: inline-block; padding-block: 0.8rem; margin-block: -0.8rem; }
+.pol-date { margin-top: 1.25rem; font-size: 0.86rem; color: var(--text-soft); }
+
+.pol-section { position: relative; padding: 0 0 3.5rem; }
+
+.pol-cadre {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+  width: 100%;
+  max-width: var(--container);
+  margin-inline: auto;
+  padding-inline: 1.5rem;
+}
+
+.pol-sommaire {
+  padding: 1.5rem;
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.pol-sommaire-titre {
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+.pol-sommaire ol { padding-left: 1.2rem; display: grid; color: var(--text-soft); }
+/* Cibles de 44 px de haut. */
+.pol-sommaire a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+.pol-sommaire a:hover { color: var(--pol-or-texte); }
+
+.pol-texte { max-width: 72ch; color: var(--text-muted); line-height: 1.8; }
+.pol-texte h2 {
+  font-family: var(--font-serif);
+  font-size: clamp(1.6rem, 4vw, 2rem);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text);
+  margin: 2.5rem 0 0.75rem;
+  scroll-margin-top: 6.5rem;
+}
+
+.pol-texte p + p { margin-top: 0.9rem; }
+.pol-texte ul { display: grid; gap: 0.6rem; margin: 0.75rem 0 1rem; padding-left: 1.2rem; }
+.pol-texte strong { color: var(--text); font-weight: 600; }
+.pol-texte a { color: var(--pol-or-texte); overflow-wrap: anywhere; }
+
+@media (min-width: 960px) {
+  .pol-cadre { grid-template-columns: 260px minmax(0, 1fr); gap: 4rem; }
+  .pol-sommaire { position: sticky; top: 7rem; }
+}
+
+@media (max-width: 480px) {
+  .pol-cadre { padding-inline: 1rem; }
+  .pol-sommaire { padding: 1.15rem; }
+}

@@ -1,0 +1,25 @@
+# Points d'entrée de la librairie : seuls ces cinq fichiers sont accessibles.
+# Toute la logique est dans api/_lib/Librairie (dossier interdit au web).
+Options -Indexes
+
+<IfModule mod_authz_core.c>
+  Require all denied
+  <FilesMatch "^(public|client|gestion|page-livre|couverture)\.php$">
+    Require all granted
+  </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+  Order allow,deny
+  Deny from all
+  <FilesMatch "^(public|client|gestion|page-livre|couverture)\.php$">
+    Order deny,allow
+    Allow from all
+  </FilesMatch>
+</IfModule>
+
+# LiteSpeed : le script continue après l'envoi de la réponse (courriels
+# envoyés juste après, sans faire attendre le navigateur).
+<IfModule LiteSpeed>
+  RewriteEngine On
+  RewriteRule .* - [E=noabort:1]
+</IfModule>

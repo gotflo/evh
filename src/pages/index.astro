@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import MapCard from '../components/MapCard.astro';
+import SectionLibrairie from '../components/librairie/SectionAccueil.astro';
 import { fetchLatestVideos } from '../utils/fetchYoutube.mjs';
 import { homeJsonLd } from '../data/site.js';
 
@@ -349,6 +350,9 @@ const [featured, ...rest] = videos;
       </div>
     </div>
   </section>
+
+  <!-- ============ LIBRAIRIE (chargée en direct, cachée si l'API ne répond pas) ============ -->
+  <SectionLibrairie />
 
   <!-- ============ CONTACT ============ -->
   <section class="section" id="contact" aria-labelledby="contact-title">

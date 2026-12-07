@@ -1,0 +1,164 @@
+---
+// « Mes commandes » : connexion sans mot de passe (code à 6 chiffres reçu par
+// courriel), puis commandes, reçus, messages, alertes et profil.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import NavLibrairie from '../components/librairie/NavLibrairie.astro';
+import CommunLibrairie from '../components/librairie/CommunLibrairie.astro';
+import Icone from '../components/librairie/Icone.astro';
+import '../styles/librairie.css';
+---
+
+<BaseLayout
+  title="Mes commandes | Librairie Vases d'Honneur Chicoutimi"
+  description="Retrouvez vos commandes de la librairie de l'Église Vases d'Honneur Chicoutimi, vos reçus et vos alertes."
+  active="librairie"
+  bodyClass="page-lib page-lib-commandes"
+  noindex
+>
+  <section class="lib-entete lib-entete--court">
+    <div class="lib-cadre">
+      <NavLibrairie actif="commandes" />
+
+      <!-- Vérification de la session -->
+      <div class="lib-chargement" data-lib="chargement" role="status">
+        <span class="lib-roue" aria-hidden="true"></span>
+        <span>Un instant</span>
+      </div>
+
+      <!-- Connexion par code -->
+      <div class="lib-connexion" data-lib="connexion" hidden>
+        <div class="lib-connexion-carte">
+          <span class="lib-connexion-icone" aria-hidden="true"><Icone nom="commandes" taille={28} /></span>
+          <h1 class="lib-connexion-titre" data-lib="connexion-titre" tabindex="-1">Mes commandes</h1>
+
+          <form class="lib-form" data-lib="form-courriel" novalidate>
+            <p class="lib-connexion-texte">
+              Entrez l'adresse courriel utilisée pour vos réservations. Nous vous envoyons un code à 6 chiffres :
+              pas de mot de passe à retenir.
+            </p>
+            <div class="lib-champ">
+              <label for="lib-co-courriel">Adresse courriel</label>
+              <input id="lib-co-courriel" name="courriel" type="email" inputmode="email" autocomplete="email" maxlength="254" required aria-describedby="lib-co-courriel-erreur" />
+              <p class="lib-champ-erreur" id="lib-co-courriel-erreur"></p>
+            </div>
+            <p class="lib-message-form" data-lib="erreur-courriel" role="alert" hidden></p>
+            <button type="submit" class="btn btn-primary lib-btn-bloc" data-lib="bouton-courriel">
+              <span class="lib-bouton-texte">Recevoir mon code</span>
+            </button>
+          </form>
+
+          <form class="lib-form" data-lib="form-code" novalidate hidden>
+            <p class="lib-connexion-texte" data-lib="code-envoye" aria-live="polite"></p>
+            <div class="lib-champ">
+              <label for="lib-co-code">Code reçu par courriel</label>
+              <input
+                id="lib-co-code"
+                class="lib-champ-code"
+                name="code"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                pattern="[0-9]*"
+                maxlength="6"
+                required
+                aria-describedby="lib-co-code-aide lib-co-code-erreur"
+              />
+              <p class="lib-champ-aide" id="lib-co-code-aide">Valable 10 minutes. Pensez à regarder dans les courriels indésirables.</p>
+              <p class="lib-champ-erreur" id="lib-co-code-erreur"></p>
+            </div>
+            <p class="lib-message-form" data-lib="erreur-code" role="alert" hidden></p>
+            <button type="submit" class="btn btn-primary lib-btn-bloc" data-lib="bouton-code">
+              <span class="lib-bouton-texte">Voir mes commandes</span>
+            </button>
+            <div class="lib-connexion-liens">
+              <button type="button" class="lib-lien-bouton" data-lib="renvoyer" disabled>Renvoyer le code</button>
+              <button type="button" class="lib-lien-bouton" data-lib="autre-adresse">Utiliser une autre adresse</button>
+            </div>
+          </form>
+        </div>
+        <p class="lib-connexion-note">
+          <Icone nom="cadenas" taille={16} />
+          Le code ne sert qu'une fois. Ensuite, vous restez connecté sur cet appareil, sauf si vous vous déconnectez.
+        </p>
+      </div>
+
+      <!-- Espace connecté -->
+      <div class="lib-espace" data-lib="espace" hidden>
+        <header class="lib-espace-tete">
+          <div>
+            <p class="lib-surtitre">Mes commandes</p>
+            <h1 class="lib-titre lib-titre--page" data-lib="bonjour">Bonjour</h1>
+            <p class="lib-espace-courriel" data-lib="courriel-connecte"></p>
+          </div>
+          <button type="button" class="btn btn-ghost lib-btn-petit" data-lib="deconnexion">
+            <Icone nom="sortie" taille={18} />
+            Se déconnecter
+          </button>
+        </header>
+
+        <nav class="lib-onglets" aria-label="Mon espace" data-lib="onglets">
+          <a class="lib-onglet" href="#commandes" data-onglet="commandes">
+            Commandes <span class="lib-compte lib-compte--discret" data-lib="nb-commandes" hidden></span>
+          </a>
+          <a class="lib-onglet" href="#alertes" data-onglet="alertes">
+            Alertes <span class="lib-compte lib-compte--discret" data-lib="nb-alertes" hidden></span>
+          </a>
+          <a class="lib-onglet" href="#profil" data-onglet="profil">Profil</a>
+        </nav>
+
+        <section class="lib-panneau" id="lib-panneau-commandes" aria-label="Mes commandes" data-panneau="commandes">
+          <div data-lib="liste-commandes" aria-busy="true">
+            <div class="lib-carte-verre lib-squelette-carte"></div>
+            <div class="lib-carte-verre lib-squelette-carte"></div>
+          </div>
+          <div data-lib="detail-commande" hidden></div>
+        </section>
+
+        <section class="lib-panneau" id="lib-panneau-alertes" aria-label="Mes alertes" data-panneau="alertes" hidden>
+          <div data-lib="liste-alertes"></div>
+        </section>
+
+        <section class="lib-panneau" id="lib-panneau-profil" aria-label="Mon profil" data-panneau="profil" hidden>
+          <form class="lib-form lib-carte-verre lib-profil" data-lib="form-profil" novalidate>
+            <h2 class="lib-carte-titre">Vos coordonnées</h2>
+            <p class="lib-etape-intro">Elles serviront pour vos prochaines commandes. Les commandes déjà passées gardent les coordonnées du moment.</p>
+            <div class="lib-champs-duo">
+              <div class="lib-champ">
+                <label for="lib-pr-prenom">Prénom</label>
+                <input id="lib-pr-prenom" name="prenom" type="text" autocomplete="given-name" maxlength="60" required aria-describedby="lib-pr-prenom-erreur" />
+                <p class="lib-champ-erreur" id="lib-pr-prenom-erreur"></p>
+              </div>
+              <div class="lib-champ">
+                <label for="lib-pr-nom">Nom</label>
+                <input id="lib-pr-nom" name="nom" type="text" autocomplete="family-name" maxlength="60" required aria-describedby="lib-pr-nom-erreur" />
+                <p class="lib-champ-erreur" id="lib-pr-nom-erreur"></p>
+              </div>
+            </div>
+            <div class="lib-champ">
+              <label for="lib-pr-telephone">Téléphone</label>
+              <input id="lib-pr-telephone" name="telephone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required aria-describedby="lib-pr-telephone-erreur" />
+              <p class="lib-champ-erreur" id="lib-pr-telephone-erreur"></p>
+            </div>
+            <div class="lib-champ">
+              <label for="lib-pr-courriel">Adresse courriel</label>
+              <input id="lib-pr-courriel" type="email" readonly aria-describedby="lib-pr-courriel-aide" />
+              <p class="lib-champ-aide" id="lib-pr-courriel-aide">Pour changer d'adresse, écrivez-nous à contact@evhca.com.</p>
+            </div>
+            <p class="lib-message-form" data-lib="message-profil" role="status" hidden></p>
+            <div class="lib-etape-actions lib-etape-actions--fin">
+              <button type="submit" class="btn btn-primary" data-lib="bouton-profil">
+                <span class="lib-bouton-texte">Enregistrer</span>
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <CommunLibrairie />
+
+  <script>
+    import '../scripts/librairie/mes-commandes.js';
+  </script>
+</BaseLayout>

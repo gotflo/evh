@@ -1,0 +1,57 @@
+---
+// Fiche d'un livre. En production, /librairie/<slug> est servie par
+// api/librairie/page-livre.php, qui remplace le bloc de balises (titre,
+// description, partage) par celles du livre. Cette page statique, appelée
+// directement (/librairie-livre.html?livre=<slug>), reste hors des moteurs.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import NavLibrairie from '../components/librairie/NavLibrairie.astro';
+import CommunLibrairie from '../components/librairie/CommunLibrairie.astro';
+import '../styles/librairie.css';
+---
+
+<BaseLayout
+  title="Un livre de la librairie | Église Vases d'Honneur Chicoutimi"
+  description="Un livre de la librairie de l'Église Vases d'Honneur Chicoutimi, à réserver en ligne et à récupérer à l'église."
+  active="librairie"
+  bodyClass="page-lib page-lib-fiche"
+  noindex
+  metaRemplacable
+>
+  <section class="lib-entete lib-entete--fiche">
+    <div class="lib-cadre">
+      <NavLibrairie />
+
+      <article class="lib-fiche" data-lib="fiche" aria-busy="true" aria-labelledby="lib-fiche-titre">
+        <div class="lib-fiche-visuel" data-lib="fiche-visuel">
+          <div class="lib-couv lib-couv--grande lib-squelette"></div>
+        </div>
+        <div class="lib-fiche-infos" data-lib="fiche-infos">
+          <span class="lib-squelette lib-squelette-ligne lib-squelette-ligne--court"></span>
+          <span class="lib-squelette lib-squelette-ligne lib-squelette-ligne--titre"></span>
+          <span class="lib-squelette lib-squelette-ligne lib-squelette-ligne--titre"></span>
+          <span class="lib-squelette lib-squelette-ligne"></span>
+          <div class="lib-achat lib-squelette-bloc">
+            <span class="lib-squelette lib-squelette-ligne lib-squelette-ligne--court"></span>
+            <span class="lib-squelette lib-squelette-ligne"></span>
+          </div>
+        </div>
+      </article>
+
+      <div class="lib-etat lib-etat--page" data-lib="etat" hidden></div>
+    </div>
+  </section>
+
+  <section class="lib-section lib-fiche-details" data-lib="details" aria-labelledby="lib-details-titre" hidden>
+    <div class="lib-cadre lib-fiche-details-grille" data-lib="details-contenu"></div>
+  </section>
+
+  <section class="lib-section lib-semblables" data-lib="semblables" aria-label="D'autres livres" hidden>
+    <div class="lib-cadre" data-lib="semblables-contenu"></div>
+  </section>
+
+  <CommunLibrairie />
+
+  <script>
+    import '../scripts/librairie/fiche.js';
+  </script>
+</BaseLayout>

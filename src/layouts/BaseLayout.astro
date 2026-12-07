@@ -7,7 +7,7 @@ import '../styles/styles.css';
 export interface Props {
   title: string;
   description?: string;
-  active?: 'accueil' | 'histoire' | 'nos-eglises' | 'ministeres' | 'eden' | 'galerie' | 'tribus' | 'don';
+  active?: 'accueil' | 'histoire' | 'nos-eglises' | 'ministeres' | 'eden' | 'galerie' | 'tribus' | 'don' | 'librairie';
   hideFooter?: boolean;
   bodyClass?: string;
   head?: string;
@@ -19,6 +19,13 @@ export interface Props {
   noindex?: boolean;
   /** Données structurées schema.org (un objet ou une liste). */
   jsonLd?: object | object[];
+  /**
+   * Entoure les balises de référencement (titre, description, canonical, robots,
+   * Open Graph, Twitter, JSON-LD) des marqueurs <!--LIB-META--> et <!--/LIB-META-->.
+   * La fiche d'un livre est servie par api/librairie/page-livre.php, qui remplace
+   * tout ce bloc par les balises du livre.
+   */
+  metaRemplacable?: boolean;
 }
 
 const {
@@ -31,6 +38,7 @@ const {
   imageAlt,
   noindex = false,
   jsonLd,
+  metaRemplacable = false,
 } = Astro.props;
 
 // Adresse canonique : toujours le domaine principal, sans « www », et « / »
@@ -46,6 +54,7 @@ const structuredData = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : []
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  {metaRemplacable && <Fragment set:html={'<!--LIB-META-->'} />}
   <title>{title}</title>
   <meta name="description" content={description} />
   <link rel="canonical" href={canonical.href} />
@@ -68,6 +77,7 @@ const structuredData = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : []
   {structuredData.map((data) => (
     <script type="application/ld+json" set:html={JSON.stringify(data)} />
   ))}
+  {metaRemplacable && <Fragment set:html={'<!--/LIB-META-->'} />}
 
   <link rel="icon" type="image/png" href="/img/logo/icone-vh--150x150.png" />
   <link rel="apple-touch-icon" href="/img/logo/cropped-Sans-titre-3-1-180x180.png" />

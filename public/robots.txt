@@ -1,5 +1,9 @@
 User-agent: *
 Allow: /
+Allow: /api/librairie/public.php
+Allow: /api/librairie/couverture.php
 Disallow: /api/
+Disallow: /librairie-gestion.html
 
 Sitemap: https://vasesdhonneurchicoutimi.org/sitemap.xml
+Sitemap: https://vasesdhonneurchicoutimi.org/api/librairie/public.php?r=sitemap

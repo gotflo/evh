@@ -1,0 +1,43 @@
+---
+// Éléments partagés par les pages de la librairie : tiroir du panier, bouton
+// flottant, messages éphémères, bandeau hors ligne (le message sans JavaScript
+// est dans NavLibrairie, en haut de page).
+import Icone from './Icone.astro';
+
+interface Props {
+  /** false sur la page panier, où le panier est déjà à l'écran. */
+  tiroir?: boolean;
+}
+
+const { tiroir = true } = Astro.props;
+---
+
+{tiroir && (
+  <dialog class="lib-tiroir" data-lib="tiroir" aria-labelledby="lib-tiroir-titre">
+    <div class="lib-tiroir-cadre">
+      <header class="lib-tiroir-tete">
+        <h2 id="lib-tiroir-titre" tabindex="-1">Votre panier</h2>
+        <button type="button" class="lib-icone-bouton" data-lib="fermer-tiroir" aria-label="Fermer le panier">
+          <Icone nom="fermer" taille={22} />
+        </button>
+      </header>
+      <div class="lib-tiroir-corps" data-lib="tiroir-corps"></div>
+      <footer class="lib-tiroir-pied" data-lib="tiroir-pied" hidden></footer>
+    </div>
+  </dialog>
+)}
+
+{tiroir && (
+  <a class="lib-panier-flottant" href="/librairie-panier.html" data-lib="panier-flottant" data-lib-ouvrir-panier inert>
+    <Icone nom="panier" taille={22} />
+    <span class="lib-panier-flottant-texte">Panier</span>
+    <span class="lib-compte" data-lib-compte hidden>0</span>
+  </a>
+)}
+
+<div class="lib-toasts" data-lib="toasts" aria-live="polite"></div>
+<p class="sr-only" data-lib="annonces" aria-live="polite"></p>
+<p class="lib-hors-ligne" data-lib="hors-ligne" role="status" hidden>
+  <Icone nom="attention" taille={18} />
+  Vous êtes hors ligne. Ce qui est affiché peut ne plus être à jour.
+</p>

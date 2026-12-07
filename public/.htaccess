@@ -17,6 +17,10 @@ ErrorDocument 404 /404.html
   RewriteCond %{THE_REQUEST} \s/index\.html[\s?#]
   RewriteRule ^index\.html$ / [R=301,L]
 
+  # Fiche d'un livre de la librairie (/librairie/<slug>) : rendue par PHP, qui
+  # pose les balises de partage propres au livre.
+  RewriteRule ^librairie/([a-z0-9-]{1,190})/?$ api/librairie/page-livre.php?slug=$1 [L]
+
   # Adresses sans extension (/histoire) : on sert histoire.html.
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
@@ -38,4 +42,42 @@ ErrorDocument 404 /404.html
   <FilesMatch "\.(jpe?g|png|webp|avif|gif|svg|ico)$">
     Header set Cache-Control "public, max-age=2592000"
   </FilesMatch>
+
+  # Pages de la librairie : aucun script ni style en ligne permis, aucune ressource
+  # extérieure hormis les polices Google. La caméra n'est permise qu'à la
+  # gestion (lecture des codes-barres à la caisse).
+  <FilesMatch "^librairie[a-z-]*\.html$">
+    Header set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    Header set X-Content-Type-Options "nosniff"
+    Header set Referrer-Policy "same-origin"
+    Header set Permissions-Policy "camera=()"
+  </FilesMatch>
+  <FilesMatch "^librairie-gestion\.html$">
+    Header set Permissions-Policy "camera=(self)"
+  </FilesMatch>
+</IfModule>
+
+# Fichiers qui ne doivent jamais être servis, même déposés ici par erreur :
+# noms qui commencent par un point (.env, .user.ini, .git...) et sauvegardes,
+# journaux, schémas ou configurations. FilesMatch ne regarde que le nom du
+# fichier, jamais les dossiers du chemin : /.well-known/acme-challenge/<jeton>
+# reste servi. Ces règles valent aussi dans les sous-dossiers (applications
+# Laravel comprises) ; elles n'y visent aucun fichier normalement servi.
+<FilesMatch "(^\.|\.(sql|env|ini|log|bak|swp|dist|example)$)">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+# Dossiers qui commencent par un point (/.git/config...) : refusés, sauf
+# /.well-known/ (certificats, vérifications). Bloc à part pour ne rien changer
+# aux règles du site ci-dessus ; une application Laravel qui a son propre
+# RewriteEngine n'hérite pas de cette règle.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule (^|/)\.(?!well-known(/|$)) - [F]
 </IfModule>

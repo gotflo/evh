@@ -1,0 +1,27 @@
+---
+// Icône du jeu de la librairie (commun/icones.js), dessinée au build.
+import { tracesIcones } from '../../scripts/librairie/commun/icones.js';
+
+interface Props {
+  nom: string;
+  taille?: number;
+  classe?: string;
+}
+
+const { nom, taille = 20, classe = '' } = Astro.props;
+const traces = tracesIcones[nom as keyof typeof tracesIcones] ?? tracesIcones.info;
+---
+
+<svg
+  viewBox="0 0 24 24"
+  width={taille}
+  height={taille}
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.6"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  class:list={['icone', classe]}
+  aria-hidden="true"
+  focusable="false"
+>{traces.map((d) => <path d={d} />)}</svg>

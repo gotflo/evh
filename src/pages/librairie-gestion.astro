@@ -1,0 +1,48 @@
+---
+// Application de gestion de la librairie (une seule page, routes en #/...).
+// Page autonome : ni Navbar ni Footer du site, jamais indexée, aucun script
+// en ligne (CSP stricte), tout passe par src/scripts/librairie-gestion/app.js.
+import '../styles/librairie-gestion.css';
+---
+
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Gestion de la librairie | Vases d'Honneur Chicoutimi</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="same-origin" />
+  <meta name="theme-color" content="#0d5f57" />
+  <meta name="color-scheme" content="light" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Librairie" />
+  <link rel="icon" type="image/png" href="/img/logo/icone-vh--150x150.png" />
+  <link rel="apple-touch-icon" href="/img/logo/cropped-Sans-titre-3-1-180x180.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body class="g-corps">
+  <div id="g-app" class="g-app">
+    <div class="g-demarrage" role="status">
+      <span class="g-marque-logo g-demarrage-logo"><img src="/img/logo/cropped-Sans-titre-3-1-300x300.png" alt="" width="56" height="56" /></span>
+      <p class="g-demarrage-titre">Gestion de la librairie</p>
+      <p class="g-demarrage-texte">Ouverture en cours</p>
+    </div>
+  </div>
+
+  <noscript>
+    <div class="g-sans-js">
+      <p><strong>La gestion de la librairie a besoin de JavaScript.</strong></p>
+      <p>Activez-le dans votre navigateur, puis rechargez la page.</p>
+    </div>
+  </noscript>
+
+  <div id="g-impression" class="g-impression"></div>
+
+  <script>
+    import '../scripts/librairie-gestion/app.js';
+  </script>
+</body>
+</html>

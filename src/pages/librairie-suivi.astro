@@ -1,0 +1,50 @@
+---
+// Suivi d'une commande par le lien reçu par courriel :
+// /librairie-suivi.html#ref=LIB-2026-0042&t=JETON
+// Le jeton reste dans le fragment de l'adresse : il n'est jamais envoyé au
+// serveur dans l'adresse, donc jamais dans les journaux ni dans le Referer.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import NavLibrairie from '../components/librairie/NavLibrairie.astro';
+import CommunLibrairie from '../components/librairie/CommunLibrairie.astro';
+import '../styles/librairie.css';
+---
+
+<BaseLayout
+  title="Suivi de commande | Librairie Vases d'Honneur Chicoutimi"
+  description="Suivez votre commande à la librairie de l'Église Vases d'Honneur Chicoutimi."
+  active="librairie"
+  bodyClass="page-lib page-lib-suivi"
+  noindex
+>
+  <section class="lib-entete lib-entete--court">
+    <div class="lib-cadre">
+      <NavLibrairie />
+
+      <div class="lib-suivi" data-lib="suivi" aria-busy="true">
+        <div class="lib-cmd lib-squelette-bloc" aria-hidden="true">
+          <div class="lib-cmd-tete">
+            <span class="lib-squelette lib-squelette-ligne lib-squelette-ligne--court"></span>
+            <span class="lib-squelette lib-squelette-ligne lib-squelette-ligne--titre"></span>
+          </div>
+          <div class="lib-cmd-grille">
+            <div class="lib-cmd-principal">
+              <div class="lib-carte-verre lib-squelette-carte"></div>
+              <div class="lib-carte-verre lib-squelette-carte"></div>
+            </div>
+            <div class="lib-cmd-cote">
+              <div class="lib-carte-verre lib-squelette-carte"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="lib-etat lib-etat--page" data-lib="etat" hidden></div>
+    </div>
+  </section>
+
+  <CommunLibrairie />
+
+  <script>
+    import '../scripts/librairie/suivi.js';
+  </script>
+</BaseLayout>
