@@ -54,7 +54,7 @@ final class GestionClients
                     MAX(c.cree_le) AS derniere
                FROM lib_clients cl LEFT JOIN lib_commandes c ON c.client_id = cl.id" . $where . '
               GROUP BY cl.id
-              ORDER BY derniere IS NULL, derniere DESC, cl.id DESC
+              ORDER BY MAX(c.cree_le) IS NULL, MAX(c.cree_le) DESC, cl.id DESC
               LIMIT ' . $limite . ' OFFSET ' . $decalage,
             $params
         );
