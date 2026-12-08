@@ -34,8 +34,8 @@ final class Messages
         );
     }
 
-    /** Message d'un client (suivi par jeton ou « Mes commandes »). */
-    public function ajouterClient(int $commandeId, string $texte): int
+    /** Message d'un client (suivi par jeton, « Mes commandes » ou réponse à un courriel). */
+    public function ajouterClient(int $commandeId, string $texte, bool $parCourriel = false): int
     {
         if (!$this->ctx->limiteur()->permettre('message-client', 'commande|' . $commandeId, self::MAX_CLIENT_PAR_HEURE, 3600)) {
             throw ErreurHttp::tropDeDemandes("Vous avez envoyé beaucoup de messages pour cette commande. Patientez un peu : nous vous répondons dès que possible.");
@@ -43,7 +43,7 @@ final class Messages
 
         $base = $this->ctx->base();
 
-        return $base->transaction(function () use ($base, $commandeId, $texte): int {
+        return $base->transaction(function () use ($base, $commandeId, $texte, $parCourriel): int {
             $commande = $this->ctx->commandes()->charger($commandeId, true) ?? throw ErreurHttp::introuvable();
             $maintenant = Horloge::maintenant();
             $id = $base->inserer('lib_messages', [
@@ -57,7 +57,7 @@ final class Messages
             // Un seul courriel à l'équipe par commande et par heure.
             $dernier = $commande['equipe_message_le'];
             if ($dernier === null || $dernier < Horloge::decale('-1 hour')) {
-                $adresses = $this->ctx->reglages()->valeur('notifications_equipe');
+                $adresses = $this->ctx->reglages()->destinatairesEquipe();
                 foreach ($adresses as $adresse) {
                     $this->ctx->courriels()->mettreEnFile('equipe_message', $adresse, ['commande_id' => $commandeId], ['message_id' => $id]);
                 }
@@ -65,19 +65,19 @@ final class Messages
                     $base->executer('UPDATE lib_commandes SET equipe_message_le = ? WHERE id = ?', [$maintenant, $commandeId]);
                 }
             }
-            $this->ctx->journal()->noter(Journal::CLIENT, null, 'commande.message', 'commande', $commandeId, ['message_id' => $id]);
+            $this->ctx->journal()->noter(Journal::CLIENT, null, 'commande.message', 'commande', $commandeId, ['message_id' => $id] + ($parCourriel ? ['par_courriel' => true] : []));
             $this->ctx->signaler('messages', 'commandes');
 
             return $id;
         });
     }
 
-    /** Message de l'équipe, avec courriel au client si demandé. */
-    public function ajouterEquipe(int $commandeId, int $utilisateurId, string $texte, bool $notifier): int
+    /** Message de l'équipe (gestion ou réponse à un courriel), avec courriel au client si demandé. */
+    public function ajouterEquipe(int $commandeId, int $utilisateurId, string $texte, bool $notifier, bool $parCourriel = false): int
     {
         $base = $this->ctx->base();
 
-        return $base->transaction(function () use ($base, $commandeId, $utilisateurId, $texte, $notifier): int {
+        return $base->transaction(function () use ($base, $commandeId, $utilisateurId, $texte, $notifier, $parCourriel): int {
             $commande = $this->ctx->commandes()->charger($commandeId, true) ?? throw ErreurHttp::introuvable();
             $id = $base->inserer('lib_messages', [
                 'commande_id' => $commandeId,
@@ -90,7 +90,7 @@ final class Messages
             if ($notifier && $commande['client_courriel'] !== null) {
                 $this->ctx->courriels()->mettreEnFile('message', (string) $commande['client_courriel'], ['commande_id' => $commandeId], ['message_id' => $id]);
             }
-            $this->ctx->journal()->noter(Journal::EQUIPE, $utilisateurId, 'commande.message', 'commande', $commandeId, ['message_id' => $id]);
+            $this->ctx->journal()->noter(Journal::EQUIPE, $utilisateurId, 'commande.message', 'commande', $commandeId, ['message_id' => $id] + ($parCourriel ? ['par_courriel' => true] : []));
             $this->ctx->signaler('messages', 'commandes');
 
             return $id;

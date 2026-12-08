@@ -30,11 +30,11 @@ final class Receptions
      *   mode_paiement?: ?string
      * } $donnees données déjà validées
      * @param array<string, mixed> $corps corps brut (empreinte d'idempotence)
-     * @return array{reception_id: int, commandes_completees: list<string>, alertes_en_file: int, rejeu: bool}
+     * @return array{reception_id: int, commandes_completees: list<string>, commandes_pretes: list<string>, alertes_en_file: int, rejeu: bool}
      */
     public function enregistrer(array $donnees, ?int $utilisateurId, ?string $cleIdempotence = null, array $corps = []): array
     {
-        $bilan = ['completees' => [], 'alertes' => 0];
+        $bilan = ['completees' => [], 'pretes' => [], 'alertes' => 0];
         $resultat = $this->ctx->idempotence()->executer(
             $cleIdempotence,
             'receptions/enregistrer',
@@ -49,16 +49,18 @@ final class Receptions
         return [
             'reception_id' => $resultat['entite_id'],
             'commandes_completees' => array_values(array_unique($bilan['completees'])),
+            // Complètes et marquées prêtes toutes seules : le client est déjà prévenu.
+            'commandes_pretes' => array_values(array_unique($bilan['pretes'])),
             'alertes_en_file' => $bilan['alertes'],
             'rejeu' => $resultat['rejeu'],
         ];
     }
 
-    /** @param array{completees: list<string>, alertes: int} $bilan */
+    /** @param array{completees: list<string>, pretes: list<string>, alertes: int} $bilan */
     private function ecrire(array $donnees, ?int $utilisateurId, array &$bilan): int
     {
         // Remis à zéro à chaque essai : la transaction peut être rejouée après un interblocage.
-        $bilan = ['completees' => [], 'alertes' => 0];
+        $bilan = ['completees' => [], 'pretes' => [], 'alertes' => 0];
         $base = $this->ctx->base();
         $lignes = $donnees['lignes'];
         if ($lignes === []) {
@@ -150,6 +152,7 @@ final class Receptions
         foreach (array_keys($livres) as $livreId) {
             $servi = $this->ctx->attribution()->servir($livreId, $utilisateurId);
             array_push($bilan['completees'], ...$servi['completees']);
+            array_push($bilan['pretes'], ...$servi['pretes']);
             $bilan['alertes'] += $servi['alertes_en_file'];
         }
         $this->ctx->signaler('stock', 'catalogue');

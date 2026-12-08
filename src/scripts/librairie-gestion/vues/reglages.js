@@ -1,6 +1,7 @@
 // Réglages de la librairie (administrateur) : boutique ouverte ou fermée,
-// coordonnées, modes de retrait, paiement, règles des commandes, caisse et
-// courriels à l'équipe. Aucune taxe : la librairie n'en perçoit pas.
+// coordonnées, modes de retrait, paiement, règles des commandes, caisse,
+// membres qui reçoivent les courriels et ce que la librairie fait toute
+// seule. Aucune taxe : la librairie n'en perçoit pas.
 
 import { h, remplacer } from '../../librairie/commun/dom.js';
 import { dateHeure, normaliser } from '../../librairie/commun/format.js';
@@ -32,8 +33,14 @@ function cleDepuis(texte, prises) {
   return cle;
 }
 
+const AUTOMATISMES = {
+  prete_auto: true, annulation_oubli: true, resume_matin: true, bilan_mensuel: true, interac_auto: true,
+};
+
 export function monter(conteneur) {
   let original = null;
+  let membres = [];
+  let boite = { active: false, adresse: null };
   let modes = [];
   let modifie = false;
   let changeAilleurs = false;
@@ -47,6 +54,8 @@ export function monter(conteneur) {
     try {
       const reponse = await obtenir('reglages');
       original = copie(reponse.reglages);
+      membres = reponse.membres || [];
+      boite = reponse.boite || boite;
       modifie = false;
       changeAilleurs = false;
       dessiner();
@@ -61,6 +70,11 @@ export function monter(conteneur) {
     const surPlace = r.paiement?.sur_place || {};
     const interac = r.paiement?.interac || {};
     const modesSurPlace = new Set(surPlace.modes || []);
+    const avertis = new Set(r.membres_avertis || []);
+    const bilan = new Set(r.bilan_membres || []);
+    const auto = { ...AUTOMATISMES, ...(r.automatismes || {}) };
+    const delai = r.delai_retrait_jours ?? 21;
+    const membreTexte = (m) => `${m.nom} (${m.courriel}), ${m.role_libelle.toLowerCase()}${m.invitation ? ', invitation pas encore acceptée' : ''}`;
 
     const zoneModes = h('div', { class: 'g-modes-retrait' });
     const zoneAlerte = h('div');
@@ -92,7 +106,10 @@ export function monter(conteneur) {
             champ({ libelle: 'Courriel de contact', nom: 'contact_courriel', type: 'email', inputmode: 'email', longueurMax: 254, valeur: r.contact?.courriel }),
             champ({ libelle: 'Téléphone de contact', nom: 'contact_telephone', type: 'tel', inputmode: 'tel', longueurMax: 40, valeur: r.contact?.telephone })),
           champ({
-            libelle: 'Adresse de réponse des courriels', nom: 'courriel_reponse', type: 'email', inputmode: 'email', longueurMax: 254, valeur: r.courriel_reponse, aide: 'Quand un client répond à un courriel de la librairie, sa réponse arrive à cette adresse.',
+            libelle: 'Adresse de réponse des courriels', nom: 'courriel_reponse', type: 'email', inputmode: 'email', longueurMax: 254, valeur: r.courriel_reponse,
+            aide: boite.active
+              ? `Les réponses aux courriels des commandes arrivent dans la boîte de la librairie (${boite.adresse}), qui les range toute seule. Cette adresse sert aux autres courriels.`
+              : 'Quand un client répond à un courriel de la librairie, sa réponse arrive à cette adresse.',
           }),
         ],
       }),
@@ -118,7 +135,10 @@ export function monter(conteneur) {
             Object.entries(MODE_PAIEMENT).map(([cle, texte]) => caseACocher({ libelle: texte, nom: `sur_place_mode_${cle}`, coche: modesSurPlace.has(cle) }))),
           h('hr', { class: 'g-separateur' }),
           interrupteur({
-            libelle: 'Virement Interac à l\'avance', nom: 'interac_actif', coche: Boolean(interac.actif), aide: 'Le client voit l\'adresse et les consignes après sa commande. L\'équipe enregistre le paiement à réception du virement.',
+            libelle: 'Virement Interac à l\'avance', nom: 'interac_actif', coche: Boolean(interac.actif),
+            aide: boite.active
+              ? 'Le client voit l\'adresse et les consignes après sa commande. Les avis de virement qui arrivent dans la boîte de la librairie sont reconnus tout seuls (voir plus bas).'
+              : 'Le client voit l\'adresse et les consignes après sa commande. L\'équipe enregistre le paiement à réception du virement.',
           }),
           champ({ libelle: 'Adresse qui reçoit les virements', nom: 'paiement_interac_courriel', type: 'email', inputmode: 'email', longueurMax: 254, valeur: interac.courriel }),
           champ({ libelle: 'Consignes pour le virement', nom: 'paiement_interac_consignes', type: 'textarea', rangees: 2, longueurMax: 500, valeur: interac.consignes }),
@@ -147,11 +167,48 @@ export function monter(conteneur) {
       }),
 
       carte({
-        titre: 'Courriels à l\'équipe',
+        titre: 'Courriels de l\'équipe',
+        aide: 'Les personnes cochées reçoivent les courriels de la librairie à l\'adresse de leur compte : nouvelles commandes, messages des clients, virements à vérifier, résumé du matin. Une ou deux personnes suffisent. Chaque courriel a ses boutons pour agir en un clic.',
         corps: [
+          h('fieldset', { class: 'g-champ' },
+            h('legend', { class: 'g-champ-libelle' }, 'Qui reçoit les courriels'),
+            membres.length
+              ? membres.map((m) => caseACocher({ libelle: membreTexte(m), nom: `avertir_${m.id}`, coche: avertis.has(m.id) }))
+              : h('p', { class: 'g-secondaire' }, 'Aucun membre actif. Invitez l\'équipe dans l\'écran Équipe.'),
+            h('p', { class: 'g-champ-erreur', 'aria-live': 'polite', 'data-erreur': 'membres_avertis' })),
           champ({
-            libelle: 'Adresses prévenues des nouvelles commandes et des messages', nom: 'notifications_equipe', type: 'textarea', rangees: 3, valeur: (r.notifications_equipe || []).join('\n'), aide: 'Une adresse par ligne. Laissez vide pour ne prévenir personne par courriel.',
+            libelle: 'Autres adresses', nom: 'notifications_equipe', type: 'textarea', rangees: 2, valeur: (r.notifications_equipe || []).join('\n'), aide: 'Pour quelqu\'un qui n\'a pas de compte. Une adresse par ligne.',
           }),
+          h('fieldset', { class: 'g-champ' },
+            h('legend', { class: 'g-champ-libelle' }, 'Qui reçoit le bilan du mois'),
+            membres.filter((m) => m.compta).map((m) => caseACocher({ libelle: membreTexte(m), nom: `bilan_${m.id}`, coche: bilan.has(m.id) })),
+            h('p', { class: 'g-champ-aide' }, 'Personne de coché : le bilan part aux comptables de l\'équipe.'),
+            h('p', { class: 'g-champ-erreur', 'aria-live': 'polite', 'data-erreur': 'bilan_membres' })),
+        ],
+      }),
+
+      carte({
+        titre: 'Ce que la librairie fait toute seule',
+        corps: [
+          interrupteur({
+            libelle: 'Commande prête toute seule', nom: 'auto_prete_auto', coche: auto.prete_auto, aide: 'Quand tous les livres d\'une commande sont en stock, elle est marquée prête et le client est prévenu. Il reste à mettre ses livres de côté. Le client peut encore l\'annuler en ligne tant que rien n\'est payé ni remis.',
+          }),
+          interrupteur({
+            libelle: 'Annuler les commandes oubliées', nom: 'auto_annulation_oubli', coche: auto.annulation_oubli, aide: `Après ${delai} jours sans retrait, le client reçoit un dernier avis. Sans nouvelles une semaine plus tard, la commande est annulée et les livres reviennent en vente. Jamais pour une commande payée ou sans courriel : elle apparaît dans le résumé du matin, avec le numéro à appeler.`,
+          }),
+          interrupteur({
+            libelle: 'Résumé du matin', nom: 'auto_resume_matin', coche: auto.resume_matin, aide: 'Vers 7 h, les personnes cochées reçoivent ce qui attend : commandes à préparer, messages sans réponse, virements attendus, clients à appeler. Rien à faire, pas de courriel.',
+          }),
+          interrupteur({
+            libelle: 'Bilan du mois', nom: 'auto_bilan_mensuel', coche: auto.bilan_mensuel, aide: 'Le 1er de chaque mois, le résumé du mois passé avec les fichiers des ventes, des paiements et des dépenses.',
+          }),
+          interrupteur({
+            libelle: 'Enregistrer les virements Interac tout seuls', nom: 'auto_interac_auto', coche: auto.interac_auto,
+            aide: 'Un avis Interac authentifié, déjà déposé, qui désigne une seule commande (numéro de commande ou de téléphone dans le message, ou nom et montant exact) est enregistré, et le client reçoit son reçu. Sinon, les personnes cochées reçoivent un courriel pour confirmer d\'un clic.',
+          }),
+          boite.active
+            ? bandeau(`Boîte de réception branchée : ${boite.adresse}. Les réponses des clients arrivent dans le fil de leur commande, et une réponse d'un membre à un courriel de la librairie part au client.`, { type: 'succes' })
+            : bandeau('La boîte de réception de la librairie n\'est pas encore branchée : les réponses aux courriels et les avis Interac ne peuvent pas encore être lus par la plateforme.', { type: 'info' }),
         ],
       }),
 
@@ -277,7 +334,14 @@ export function monter(conteneur) {
         annulation_client: el.annulation_client.checked,
         rabais_max_vendeur_pct: entier('rabais_max_vendeur_pct', 0, 100, 'Indiquez un pourcentage entier entre 0 et 100.'),
         notifications_equipe: [...new Set(adresses.map((a) => a.toLowerCase()))],
+        membres_avertis: membres.filter((m) => el[`avertir_${m.id}`]?.checked).map((m) => m.id),
+        bilan_membres: membres.filter((m) => m.compta && el[`bilan_${m.id}`]?.checked).map((m) => m.id),
+        automatismes: Object.fromEntries(Object.keys(AUTOMATISMES).map((cle) => [cle, el[`auto_${cle}`].checked])),
       };
+      if (resultat.membres_avertis.length > 5) {
+        messageFormulaire(formulaire, 'Cochez au plus cinq personnes pour les courriels de l\'équipe.');
+        ok = false;
+      }
       return ok ? resultat : null;
     }
 
@@ -295,6 +359,8 @@ export function monter(conteneur) {
         try {
           const reponse = await poster('reglages/enregistrer', corps);
           original = copie(reponse.reglages ?? { ...original, ...corps });
+          membres = reponse.membres || membres;
+          boite = reponse.boite || boite;
           modifie = false;
           changeAilleurs = false;
           reglagesPublics(true).catch(() => {});

@@ -136,7 +136,7 @@ final class Annulation
         }
         // Annulée par le client lui-même : l'équipe l'apprend sans ouvrir la gestion.
         if ($acteur === Journal::CLIENT) {
-            foreach ($this->ctx->reglages()->valeur('notifications_equipe') as $adresse) {
+            foreach ($this->ctx->reglages()->destinatairesEquipe() as $adresse) {
                 $this->ctx->courriels()->mettreEnFile('equipe_annulee', (string) $adresse, ['commande_id' => $commandeId]);
             }
         }

@@ -30,13 +30,14 @@ final class Attribution
     }
 
     /**
-     * @return array{completees: list<string>, servies: list<string>, alertes_en_file: int}
-     *   completees : commandes dont plus rien n'attend ; servies : toutes celles qui ont reçu du stock
+     * @return array{completees: list<string>, pretes: list<string>, servies: list<string>, alertes_en_file: int}
+     *   completees : commandes dont plus rien n'attend ; pretes : celles d'entre
+     *   elles marquées prêtes toutes seules ; servies : toutes celles qui ont reçu du stock
      */
     public function servir(int $livreId, ?int $utilisateurId = null): array
     {
         $base = $this->ctx->base();
-        $resultat = ['completees' => [], 'servies' => [], 'alertes_en_file' => 0];
+        $resultat = ['completees' => [], 'pretes' => [], 'servies' => [], 'alertes_en_file' => 0];
         $livre = $base->ligne('SELECT * FROM lib_livres WHERE id = ? FOR UPDATE', [$livreId]);
         if ($livre === null || (int) $livre['suivi_stock'] === 0) {
             return $resultat;
@@ -78,9 +79,6 @@ final class Attribution
                     $base->executer('UPDATE lib_commandes SET marquee_prete = 0, partie_prete = 0 WHERE id = ?', [$commandeId]);
                     $commande = $commandes->recalculer($commandeId);
                     $resultat['servies'][] = $commande['reference'];
-                    if ($commande['statut'] === Commandes::RECUE) {
-                        $resultat['completees'][] = $commande['reference'];
-                    }
                     $this->ctx->journal()->noter(
                         $utilisateurId !== null ? Journal::EQUIPE : Journal::SYSTEME,
                         $utilisateurId,
@@ -89,6 +87,12 @@ final class Attribution
                         $commandeId,
                         ['livre_id' => $livreId, 'quantite' => $quantite]
                     );
+                    if ($commande['statut'] === Commandes::RECUE) {
+                        $resultat['completees'][] = $commande['reference'];
+                        if ($commandes->marquerPreteAuto($commandeId)) {
+                            $resultat['pretes'][] = $commande['reference'];
+                        }
+                    }
                 }
                 $this->ctx->signaler('commandes', 'stock');
             }

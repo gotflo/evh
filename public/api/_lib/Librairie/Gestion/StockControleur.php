@@ -247,6 +247,7 @@ final class StockControleur extends ControleurGestion
         return Reponse::json([
             'reception_id' => $resultat['reception_id'],
             'commandes_completees' => $resultat['commandes_completees'],
+            'commandes_pretes' => $resultat['commandes_pretes'],
             'alertes_en_file' => $resultat['alertes_en_file'],
         ], $resultat['rejeu'] ? 200 : 201); // 200 au rejeu (API.md, « Idempotence »)
     }

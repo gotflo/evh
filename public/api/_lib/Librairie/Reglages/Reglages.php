@@ -5,18 +5,26 @@ namespace Evh\Librairie\Reglages;
 
 use Evh\Librairie\Socle\Contexte;
 use Evh\Librairie\Socle\Horloge;
+use Evh\Librairie\Socle\Base;
 use Evh\Librairie\Socle\Journal;
+use Evh\Librairie\Socle\Permissions;
 use Evh\Librairie\Socle\Validateur;
 
 /**
  * Réglages de la librairie (API 2 « ReglagesPublics » et API 6.9 « Reglages »).
  * Les valeurs par défaut vivent ici ; lib_reglages ne garde que ce que
  * l'équipe a modifié (une ligne par clé, valeur en JSON).
+ *
+ * Les clés « etat.* » de lib_reglages ne sont pas des réglages : ce sont des
+ * repères des tâches automatiques (dernier résumé du matin, dernier bilan
+ * mensuel...). Elles ne sortent jamais par l'API.
  */
 final class Reglages
 {
     public const MODES_SUR_PLACE = ['comptant', 'carte', 'interac', 'cheque', 'autre'];
     public const PAIEMENTS_PREVUS = ['sur_place', 'interac'];
+    /** Membres qui reçoivent les courriels de l'équipe (et membres du bilan). */
+    public const MAX_MEMBRES = 5;
 
     /** @var array<string, mixed>|null */
     private ?array $cache = null;
@@ -45,6 +53,18 @@ final class Reglages
             'annulation_client' => true,
             'courriel_reponse' => null,
             'notifications_equipe' => [],
+            // Membres de l'équipe (identifiants) qui reçoivent les courriels de
+            // la librairie à l'adresse de leur compte.
+            'membres_avertis' => [],
+            // Membres qui reçoivent le bilan du mois ; vide : les comptables.
+            'bilan_membres' => [],
+            'automatismes' => [
+                'prete_auto' => true,
+                'annulation_oubli' => true,
+                'resume_matin' => true,
+                'bilan_mensuel' => true,
+                'interac_auto' => true,
+            ],
             'rabais_max_vendeur_pct' => 10,
         ];
     }
@@ -158,6 +178,126 @@ final class Reglages
         $r = $this->tous();
 
         return $r['courriel_reponse'] ?: ($r['contact']['courriel'] ?? null);
+    }
+
+    /** Une tâche automatique est-elle active ? (clé absente : valeur par défaut). */
+    public function automatisme(string $cle): bool
+    {
+        $valeurs = $this->valeur('automatismes');
+
+        return (bool) ($valeurs[$cle] ?? self::defauts()['automatismes'][$cle] ?? false);
+    }
+
+    /**
+     * Adresses qui reçoivent les courriels de l'équipe : l'adresse de
+     * connexion des membres choisis (comptes actifs), puis les adresses en plus.
+     *
+     * @return list<string>
+     */
+    public function destinatairesEquipe(): array
+    {
+        $adresses = array_column($this->membresParIds((array) $this->valeur('membres_avertis')), 'courriel');
+        foreach ((array) $this->valeur('notifications_equipe') as $adresse) {
+            $adresses[] = mb_strtolower((string) $adresse);
+        }
+
+        return array_values(array_unique(array_map('mb_strtolower', $adresses)));
+    }
+
+    /**
+     * Destinataires du bilan du mois : les membres choisis qui voient la
+     * comptabilité ; personne de choisi, les comptables actifs, sinon les
+     * membres avertis qui voient la comptabilité.
+     *
+     * @return list<string>
+     */
+    public function destinatairesBilan(): array
+    {
+        $membres = $this->membresParIds((array) $this->valeur('bilan_membres'), 'compta.voir');
+        if ($membres === [] && (array) $this->valeur('bilan_membres') === []) {
+            $comptables = $this->ctx->base()->colonne('SELECT id FROM lib_utilisateurs WHERE role = ? AND actif = 1 ORDER BY id', [Permissions::COMPTABLE]);
+            $membres = $this->membresParIds($comptables, 'compta.voir');
+            if ($membres === []) {
+                $membres = $this->membresParIds((array) $this->valeur('membres_avertis'), 'compta.voir');
+            }
+        }
+
+        return array_values(array_unique(array_map(static fn (array $m) => mb_strtolower((string) $m['courriel']), $membres)));
+    }
+
+    /**
+     * Membres actifs de l'équipe, pour choisir qui reçoit les courriels.
+     *
+     * @return list<array{id: int, nom: string, courriel: string, role: string, role_libelle: string, compta: bool, invitation: bool}>
+     */
+    public function membresActifs(): array
+    {
+        return array_map(static fn (array $u) => [
+            'id' => (int) $u['id'],
+            'nom' => (string) $u['nom'],
+            'courriel' => (string) $u['courriel'],
+            'role' => (string) $u['role'],
+            'role_libelle' => Permissions::LIBELLES[$u['role']] ?? (string) $u['role'],
+            'compta' => Permissions::a((string) $u['role'], 'compta.voir'),
+            'invitation' => $u['mot_de_passe_hash'] === null,
+        ], $this->ctx->base()->lignes('SELECT id, nom, courriel, role, mot_de_passe_hash FROM lib_utilisateurs WHERE actif = 1 ORDER BY nom, id'));
+    }
+
+    /**
+     * Membres actifs parmi des identifiants (ordre des identifiants gardé).
+     *
+     * @param array<mixed> $ids
+     * @return list<array{id: int, courriel: string, role: string}>
+     */
+    private function membresParIds(array $ids, ?string $permission = null): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn (int $id) => $id > 0)));
+        if ($ids === []) {
+            return [];
+        }
+        $lignes = $this->ctx->base()->lignes(
+            'SELECT id, courriel, role FROM lib_utilisateurs WHERE actif = 1 AND id IN (' . Base::marques(count($ids)) . ')',
+            $ids
+        );
+        $parId = [];
+        foreach ($lignes as $ligne) {
+            if ($permission === null || Permissions::a((string) $ligne['role'], $permission)) {
+                $parId[(int) $ligne['id']] = ['id' => (int) $ligne['id'], 'courriel' => (string) $ligne['courriel'], 'role' => (string) $ligne['role']];
+            }
+        }
+
+        return array_values(array_filter(array_map(static fn (int $id) => $parId[$id] ?? null, $ids)));
+    }
+
+    /** Repère d'une tâche automatique (clé « etat.* »), ou null. */
+    public function etat(string $cle): ?string
+    {
+        $valeur = $this->ctx->base()->valeur('SELECT valeur FROM lib_reglages WHERE cle = ?', ['etat.' . $cle]);
+
+        return is_string($valeur) ? (json_decode($valeur, true) ?? null) : null;
+    }
+
+    /**
+     * Pose un repère seulement s'il vaut encore $attendu : deux tâches lancées
+     * en même temps ne font jamais le même travail deux fois.
+     *
+     * @return bool true si le repère a été posé par cet appel
+     */
+    public function poserEtat(string $cle, string $valeur, ?string $attendu): bool
+    {
+        $base = $this->ctx->base();
+        $json = json_encode($valeur, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($attendu === null) {
+            return $base->executer(
+                'INSERT IGNORE INTO lib_reglages (cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, NULL)',
+                ['etat.' . $cle, $json, Horloge::maintenant()]
+            ) === 1;
+        }
+
+        return $base->executer(
+            'UPDATE lib_reglages SET valeur = ?, modifie_le = ? WHERE cle = ? AND valeur = ?',
+            [$json, Horloge::maintenant(), 'etat.' . $cle, json_encode($attendu, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]
+        ) === 1;
     }
 
     /**
@@ -301,6 +441,23 @@ final class Reglages
         if (array_key_exists('rabais_max_vendeur_pct', $partiel)) {
             $propres['rabais_max_vendeur_pct'] = $v->entier('rabais_max_vendeur_pct', 0, 100);
         }
+        if (array_key_exists('membres_avertis', $partiel)) {
+            $propres['membres_avertis'] = $this->validerMembres($v, 'membres_avertis', null);
+        }
+        if (array_key_exists('bilan_membres', $partiel)) {
+            $propres['bilan_membres'] = $this->validerMembres($v, 'bilan_membres', 'compta.voir');
+        }
+        if (array_key_exists('automatismes', $partiel)) {
+            if (!is_array($partiel['automatismes'])) {
+                $v->erreur('automatismes', 'Réglage mal formé.');
+            } else {
+                $automatismes = [];
+                foreach (self::defauts()['automatismes'] as $cle => $defaut) {
+                    $automatismes[$cle] = $v->booleen('automatismes.' . $cle, $defaut, 'automatismes.' . $cle);
+                }
+                $propres['automatismes'] = $automatismes;
+            }
+        }
 
         foreach (array_keys($partiel) as $cle) {
             // Aucune taxe sur la librairie (décision de l'église du 2026-12-05) :
@@ -312,6 +469,33 @@ final class Reglages
         $v->verifier();
 
         return $propres;
+    }
+
+    /**
+     * Liste de membres : identifiants de comptes actifs (et qui voient la
+     * comptabilité pour le bilan), sans doublon.
+     *
+     * @return list<int>
+     */
+    private function validerMembres(Validateur $v, string $cle, ?string $permission): array
+    {
+        $liste = $v->liste($cle, 0, self::MAX_MEMBRES, $cle, 'Choisissez au plus ' . self::MAX_MEMBRES . ' personnes.') ?? [];
+        $ids = [];
+        foreach ($liste as $id) {
+            if (!is_int($id) || $id <= 0) {
+                $v->erreur($cle, 'Membre inconnu.');
+                return [];
+            }
+            $ids[] = $id;
+        }
+        $ids = array_values(array_unique($ids));
+        if (count($this->membresParIds($ids, $permission)) !== count($ids)) {
+            $v->erreur($cle, $permission === null
+                ? "Une des personnes choisies n'a plus accès à la gestion."
+                : "Une des personnes choisies n'a pas accès à la comptabilité.");
+        }
+
+        return $ids;
     }
 
     /** Division entière arrondie au plus proche, demi vers le haut (valeurs positives ou négatives). */

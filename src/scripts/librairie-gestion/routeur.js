@@ -5,6 +5,9 @@
 import { lireHash, construireHash } from './calculs.js';
 
 export const CLES_TIROIR = ['commande', 'client'];
+// Action demandée par un lien d'un courriel (#/commandes?commande=12&action=encaisser...) :
+// jouée une fois à l'ouverture du tiroir, puis retirée de l'adresse.
+export const CLES_ACTION = ['action', 'montant', 'mode', 'reference'];
 
 export function emplacement() {
   return lireHash(window.location.hash);
@@ -41,11 +44,16 @@ export function majParams(modifs, options = {}) {
   naviguer(chemin, fusion(params, modifs), options);
 }
 
-/** Paramètres de l'écran, sans ceux des tiroirs. */
+/** Paramètres de l'écran, sans ceux des tiroirs ni des actions. */
 export function paramsVue(params) {
   const copie = { ...params };
-  for (const cle of CLES_TIROIR) delete copie[cle];
+  for (const cle of [...CLES_TIROIR, ...CLES_ACTION]) delete copie[cle];
   return copie;
+}
+
+/** Retire l'action jouée de l'adresse (sans nouvelle entrée d'historique). */
+export function effacerAction() {
+  majParams(Object.fromEntries(CLES_ACTION.map((cle) => [cle, null])), { remplacer: true });
 }
 
 /**

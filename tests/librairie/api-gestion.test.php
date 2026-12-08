@@ -40,8 +40,13 @@ if ($config->get('APP_ENV') !== 'local' || !preg_match('/dbname=evh_librairie_te
     exit("Refus : APP_ENV=local et la base evh_librairie_test_gestion sont exigés.\n");
 }
 
+use Evh\Librairie\Automatismes\Automatismes;
 use Evh\Librairie\Caisse\Caisse;
 use Evh\Librairie\Commandes\Commandes;
+use Evh\Librairie\Courriels\Boite;
+use Evh\Librairie\Courriels\Dkim;
+use Evh\Librairie\Courriels\Interac;
+use Evh\Librairie\Courriels\Mime;
 use Evh\Librairie\Exports\Csv;
 use Evh\Librairie\Gestion\Routes;
 use Evh\Librairie\Socle\Contexte;
@@ -325,6 +330,125 @@ function enfantCourse(Contexte $ctx, array $args): int
     return 0;
 }
 
+/**
+ * Faux serveur IMAP des essais de la boîte de réception (TCP sans chiffrement,
+ * une seule connexion) : sert les fichiers *.eml d'un dossier, accepte le mot
+ * de passe donné, note la connexion, les dossiers créés et les messages
+ * déplacés dans resultat.json. Écrit son port sur la sortie dès qu'il écoute.
+ *
+ * @param list<string> $args dossier des messages, mot de passe attendu
+ */
+function serveurImapEssai(array $args): int
+{
+    [$dossier, $motDePasse] = $args + ['', ''];
+    $serveur = stream_socket_server('tcp://127.0.0.1:0', $code, $erreur);
+    if ($serveur === false) {
+        fwrite(STDERR, $erreur);
+
+        return 1;
+    }
+    echo substr((string) strrchr((string) stream_socket_get_name($serveur, false), ':'), 1) . "\n";
+    fflush(STDOUT);
+
+    $chemins = glob($dossier . '/*.eml') ?: [];
+    sort($chemins);
+    $messages = [];
+    foreach ($chemins as $i => $chemin) {
+        $messages[$i + 1] = (string) file_get_contents($chemin);
+    }
+    $resultat = ['connecte' => false, 'crees' => [], 'deplaces' => []];
+    $dossiers = ['INBOX', 'INBOX.Sent'];
+    $ecrireResultat = static function () use (&$resultat, $dossier): void {
+        file_put_contents($dossier . '/resultat.json', json_encode($resultat, JSON_UNESCAPED_UNICODE));
+    };
+    $ecrireResultat();
+
+    $client = @stream_socket_accept($serveur, 30);
+    if ($client === false) {
+        return 1;
+    }
+    stream_set_timeout($client, 30);
+    fwrite($client, "* OK Serveur IMAP d'essai pret\r\n");
+    while (($ligne = fgets($client)) !== false) {
+        $ligne = rtrim($ligne, "\r\n");
+        $litteral = null;
+        while (preg_match('/\{(\d+)\}$/', $ligne, $m)) {
+            fwrite($client, "+ suite\r\n");
+            $litteral = '';
+            while (strlen($litteral) < (int) $m[1]) {
+                $litteral .= (string) fread($client, (int) $m[1] - strlen($litteral));
+            }
+            $ligne = substr($ligne, 0, -strlen($m[0])) . '"*"' . rtrim((string) fgets($client), "\r\n");
+        }
+        [$etiquette, $commande] = explode(' ', $ligne . ' ', 2);
+        $commande = trim($commande);
+        preg_match('/^(UID\s+)?(\S+)/i', $commande, $m);
+        $verbe = strtoupper(($m[1] ?? '') !== '' ? 'UID ' . ($m[2] ?? '') : ($m[2] ?? ''));
+        $ok = $etiquette . " OK fait\r\n";
+        switch ($verbe) {
+            case 'CAPABILITY':
+                fwrite($client, "* CAPABILITY IMAP4rev1 MOVE UIDPLUS\r\n" . $ok);
+                break;
+            case 'LOGIN':
+                $recu = $litteral ?? (preg_match('/"((?:[^"\\\\]|\\\\.)*)"\s*$/', $commande, $mm) ? stripcslashes($mm[1]) : '');
+                $resultat['connecte'] = $recu === $motDePasse;
+                $ecrireResultat();
+                fwrite($client, $resultat['connecte'] ? $ok : $etiquette . " NO [AUTHENTICATIONFAILED] refus\r\n");
+                break;
+            case 'SELECT':
+                fwrite($client, '* ' . count($messages) . " EXISTS\r\n* OK [UIDVALIDITY 1] fait\r\n" . $etiquette . " OK [READ-WRITE] fait\r\n");
+                break;
+            case 'LIST':
+                foreach ($dossiers as $nom) {
+                    fwrite($client, '* LIST (\\HasNoChildren) "." ' . $nom . "\r\n");
+                }
+                fwrite($client, $ok);
+                break;
+            case 'CREATE':
+                $nom = preg_match('/"([^"]*)"/', $commande, $mm) ? $mm[1] : '';
+                $dossiers[] = $nom;
+                $resultat['crees'][] = $nom;
+                $ecrireResultat();
+                fwrite($client, $ok);
+                break;
+            case 'SUBSCRIBE':
+                fwrite($client, $ok);
+                break;
+            case 'UID SEARCH':
+                fwrite($client, '* SEARCH ' . implode(' ', array_keys($messages)) . "\r\n" . $ok);
+                break;
+            case 'UID FETCH':
+                $uid = (int) (preg_match('/FETCH\s+(\d+)/i', $commande, $mm) ? $mm[1] : 0);
+                if (isset($messages[$uid])) {
+                    fwrite($client, '* ' . $uid . ' FETCH (UID ' . $uid . ' BODY[] {' . strlen($messages[$uid]) . "}\r\n" . $messages[$uid] . ")\r\n");
+                }
+                fwrite($client, $ok);
+                break;
+            case 'UID MOVE':
+                if (preg_match('/MOVE\s+(\d+)\s+"([^"]*)"/i', $commande, $mm)) {
+                    unset($messages[(int) $mm[1]]);
+                    $resultat['deplaces'][] = [(int) $mm[1], $mm[2]];
+                    $ecrireResultat();
+                }
+                fwrite($client, $ok);
+                break;
+            case 'LOGOUT':
+                fwrite($client, "* BYE au revoir\r\n" . $ok);
+                fclose($client);
+
+                return 0;
+            default:
+                fwrite($client, $etiquette . " BAD commande inconnue\r\n");
+        }
+    }
+
+    return 0;
+}
+
+if (($argv[1] ?? '') === '--imap-essai') {
+    exit(serveurImapEssai(array_slice($argv, 2)));
+}
+
 if (($argv[1] ?? '') === '--course') {
     exit(enfantCourse(new Contexte($config), array_slice($argv, 2)));
 }
@@ -419,7 +543,10 @@ verifier((int) $base->valeur('SELECT COUNT(*) FROM lib_caisse_sessions') === 0 &
 
 scenario('2. Réglages et référentiels');
 $adresseEquipe = adresse('equipe');
-$r = $admin->post('reglages/enregistrer', ['notifications_equipe' => [$adresseEquipe], 'taxes' => ['lignes' => [['nom' => 'TPS', 'taux' => 5]]]]);
+// Les scénarios manuels qui suivent préparent eux-mêmes les commandes : la préparation automatique est
+// coupée ici et vérifiée à part, à la fin (scénario 15).
+$r = $admin->post('reglages/enregistrer', ['notifications_equipe' => [$adresseEquipe], 'taxes' => ['lignes' => [['nom' => 'TPS', 'taux' => 5]]],
+    'automatismes' => ['prete_auto' => false, 'annulation_oubli' => true, 'resume_matin' => true, 'bilan_mensuel' => true, 'interac_auto' => true]]);
 verifier($r['statut'] === 200 && ($r['json']['reglages']['notifications_equipe'] ?? null) === [$adresseEquipe], 'réglages enregistrés (adresse de l\'équipe)');
 verifier(is_array($r['json']['reglages'] ?? null) && !array_key_exists('taxes', $r['json']['reglages']), 'champ taxes ignoré, aucun réglage de taxe (E12)');
 $r = $admin->get('reglages');
@@ -1164,6 +1291,441 @@ verifier($admin->post('caisse/fermer', ['comptant_compte_cents' => 0])['statut']
 $base->executer('UPDATE lib_utilisateurs SET mot_de_passe_hash = ? WHERE id = ?', [password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT), $idAdminInvite]);
 $r = $admin->post('equipe/modifier', ['id' => $moi, 'role' => Permissions::GESTIONNAIRE]);
 verifier($r['statut'] === 200, 'G4 : un autre administrateur avec mot de passe, l\'administrateur peut se retirer le rôle', $r);
+
+/* ------------------------------------------------------------------ 14. courriels de l'équipe */
+
+scenario('14. Courriels de l\'équipe : membres avertis, bilan, boutons d\'action');
+// L'administrateur du début est devenu gestionnaire (G4) : l'administrateur invité prend le relais.
+$chef = navigateurPour($idAdminInvite);
+$idGest = $comptes['gestionnaire']['id'];
+$idCompta = $comptes['comptable']['id'];
+$idVendeuse2 = (int) $base->valeur('SELECT id FROM lib_utilisateurs WHERE courriel = ?', [adresse('vendeuse2')]);
+$auto = $ctx->service(Automatismes::class);
+$reglagesSrv = $ctx->reglages();
+
+/** Attend (8 s au plus) un courriel de l'adresse dont le sujet correspond, et le renvoie en entier. */
+function attendreSujet(string $adresse, string $motif): ?array
+{
+    for ($i = 0; $i < 40; $i++) {
+        foreach (courrielsPour($adresse) as $resume) {
+            if (preg_match($motif, (string) ($resume['Subject'] ?? ''))) {
+                return mailpit('GET', '/api/v1/message/' . $resume['ID']);
+            }
+        }
+        usleep(200000);
+    }
+
+    return null;
+}
+
+$r = $chef->get('reglages');
+$membres = array_column($r['json']['membres'] ?? [], null, 'id');
+verifier($r['statut'] === 200 && isset($membres[$idGest], $membres[$idCompta], $membres[$idVendeuse2])
+    && $membres[$idCompta]['compta'] === true && $membres[$idVendeuse2]['compta'] === false
+    && ($r['json']['boite'] ?? null) === ['active' => false, 'adresse' => null],
+    'réglages : membres actifs (accès à la comptabilité indiqué) et boîte de réception non branchée', $r);
+$r = $chef->post('reglages/enregistrer', ['membres_avertis' => [$idGest, $idVendeuse2]]);
+verifier($r['statut'] === 200 && ($r['json']['reglages']['membres_avertis'] ?? null) === [$idGest, $idVendeuse2], 'deux membres avertis enregistrés', $r);
+$reglagesSrv->viderCache();
+verifier($reglagesSrv->destinatairesEquipe() === [adresse('gestionnaire'), adresse('vendeuse2'), $adresseEquipe],
+    'destinataires : adresse de connexion des membres avertis, puis l\'adresse en plus', $reglagesSrv->destinatairesEquipe());
+$r = $chef->post('reglages/enregistrer', ['membres_avertis' => [1, 2, 3, 4, 5, 6]]);
+verifier($r['statut'] === 422 && isset($r['json']['erreurs']['membres_avertis']), 'plus de 5 membres avertis : 422', $r);
+$r = $chef->post('reglages/enregistrer', ['membres_avertis' => [999999]]);
+verifier($r['statut'] === 422 && isset($r['json']['erreurs']['membres_avertis']), 'membre inconnu : 422', $r);
+$r = $chef->post('reglages/enregistrer', ['bilan_membres' => [$idVendeuse2]]);
+verifier($r['statut'] === 422 && isset($r['json']['erreurs']['bilan_membres']), 'bilan à une personne sans accès à la comptabilité : 422', $r);
+$reglagesSrv->viderCache();
+$recoitBilan = $reglagesSrv->destinatairesBilan();
+sort($recoitBilan);
+$comptablesAttendus = [adresse('comptable'), adresse('vendeur')]; // le vendeur est devenu comptable au scénario 12
+sort($comptablesAttendus);
+verifier($recoitBilan === $comptablesAttendus, 'bilan, personne de choisi : les comptables actifs', $recoitBilan);
+$r = $chef->post('reglages/enregistrer', ['bilan_membres' => [$idCompta]]);
+$reglagesSrv->viderCache();
+verifier($r['statut'] === 200 && $reglagesSrv->destinatairesBilan() === [adresse('comptable')], 'bilan à la personne choisie', $r);
+verifier($chef->post('equipe/modifier', ['id' => $idVendeuse2, 'actif' => false])['statut'] === 200, 'vendeuse désactivée');
+$reglagesSrv->viderCache();
+verifier($reglagesSrv->destinatairesEquipe() === [adresse('gestionnaire'), $adresseEquipe], 'membre désactivé : plus aucun courriel, sans toucher au réglage', $reglagesSrv->destinatairesEquipe());
+$destinataires = $reglagesSrv->destinatairesEquipe();
+
+$livreAuto = static function (string $titre, int $stock) use ($chef, $aujourdhui): int {
+    $id = (int) ($chef->post('livres/enregistrer', ['titre' => $titre, 'prix_cents' => 2000, 'statut' => 'publie', 'suivi_stock' => true, 'precommande_ouverte' => true])['json']['livre']['id'] ?? 0);
+    if ($stock > 0) {
+        $chef->post('receptions/enregistrer', ['cle_idempotence' => Securite::uuid(), 'date' => $aujourdhui, 'lignes' => [['livre_id' => $id, 'quantite' => $stock, 'cout_unitaire_cents' => 1000]], 'creer_depense' => false]);
+    }
+
+    return $id;
+};
+$commandeAuto = static function (string $prenom, int $livreId, ?string $telephone, bool $avecCourriel = true, string $nom = 'Auto') use ($chef): array {
+    $client = ['prenom' => $prenom, 'nom' => $nom];
+    if ($avecCourriel) {
+        $client['courriel'] = adresse(strtolower($prenom));
+    }
+    if ($telephone !== null) {
+        $client['telephone'] = $telephone;
+    }
+    $r = $chef->post('commandes/creer', ['cle_idempotence' => Securite::uuid(), 'client' => $client, 'lignes' => [['livre_id' => $livreId, 'quantite' => 1]], 'retrait' => 'eglise', 'paiement_prevu' => 'sur_place', 'notifier' => $avecCourriel]);
+
+    return ($r['json']['commande'] ?? null) ?: ['id' => 0, 'reference' => '?', 'statut' => 'erreur ' . $r['statut']];
+};
+$LA = $livreAuto('Automatismes', 40);
+$cO = $commandeAuto('Octave', $LA, '418 555-0131');
+$m = attendreSujet(adresse('gestionnaire'), '/^Nouvelle commande ' . preg_quote($cO['reference'], '/') . '/u');
+$html = (string) ($m['HTML'] ?? '');
+verifier($cO['statut'] === Commandes::RECUE && $m !== null
+    && str_contains($html, 'commande=' . $cO['id'] . '&amp;action=preparer')
+    && str_contains($html, 'href="tel:+14185550131"')
+    && ($m['ReplyTo'][0]['Address'] ?? '') === adresse('octave'),
+    'nouvelle commande au membre averti : boutons « Marquer prête » et « Appeler », réponse directe au client', [$cO['statut'], $m['ReplyTo'] ?? null]);
+verifier(str_contains((string) ($m['Text'] ?? ''), 'Appeler Octave au 418 555-0131 : tel:+14185550131'), 'version texte : le lien pour appeler est écrit en clair');
+
+/* ------------------------------------------------------------------ 15. commande prête toute seule */
+
+scenario('15. Commande prête toute seule');
+$r = $chef->post('reglages/enregistrer', ['automatismes' => ['prete_auto' => true, 'annulation_oubli' => true, 'resume_matin' => true, 'bilan_mensuel' => true, 'interac_auto' => true]]);
+$reglagesSrv->viderCache();
+verifier($r['statut'] === 200 && ($r['json']['reglages']['automatismes']['prete_auto'] ?? null) === true, 'préparation automatique rallumée', $r);
+$r = $chef->post('reglages/enregistrer', ['automatismes' => ['prete_auto' => 'oui']]);
+verifier($r['statut'] === 422, 'interrupteur mal formé : 422', $r);
+$cP = $commandeAuto('Paulette', $LA, '418 555-0141');
+$idP = (int) $cP['id'];
+$journalP = $base->ligne("SELECT acteur, details FROM lib_journal WHERE action = 'commande.preparer' AND entite = 'commande' AND entite_id = ?", [$idP]);
+verifier($cP['statut'] === Commandes::PRETE && (int) commandeBase($idP)['marquee_prete'] === 1 && commandeBase($idP)['prete_le'] !== null
+    && ($journalP['acteur'] ?? '') === 'systeme' && str_contains((string) ($journalP['details'] ?? ''), '"automatique":true'),
+    'tous les livres en stock : prête dès sa création, notée « automatique » au journal', [$cP['statut'], $journalP]);
+$m = attendreSujet(adresse('paulette'), '/est reçue et prête/u');
+verifier($m !== null && str_contains((string) $m['Text'], 'vous pouvez venir la chercher dès maintenant') && !courrielEnFile('prete', adresse('paulette')),
+    'le client reçoit un seul courriel, « reçue et prête »');
+$commandesSrv = $ctx->commandes();
+verifier($commandesSrv->annulableParClient(commandeBase($idP), $commandesSrv->lignes($idP)), 'prête toute seule : le client peut encore annuler lui-même');
+$LB = $livreAuto('Arrive plus tard', 0);
+$cW = $commandeAuto('Wilfrid', $LB, '418 555-0142');
+$idW = (int) $cW['id'];
+$r = $chef->post('receptions/enregistrer', ['cle_idempotence' => Securite::uuid(), 'date' => $aujourdhui, 'lignes' => [['livre_id' => $LB, 'quantite' => 2, 'cout_unitaire_cents' => 1000]], 'creer_depense' => false]);
+verifier($cW['statut'] === Commandes::EN_ATTENTE && $r['statut'] === 201 && in_array($cW['reference'], $r['json']['commandes_pretes'] ?? [], true)
+    && commandeBase($idW)['statut'] === Commandes::PRETE,
+    'réception : la commande qui attendait ce livre devient prête toute seule', $r);
+verifier(attendreSujet(adresse('wilfrid'), '/^Votre commande .* est prête$/u') !== null, 'le client est prévenu que sa commande est prête');
+
+/* ------------------------------------------------------------------ 16. commandes oubliées */
+
+scenario('16. Commandes oubliées : dernier avis, puis annulation');
+$cR = $commandeAuto('Rosalie', $LA, '418 555-0144');
+$cS = $commandeAuto('Simone', $LA, '418 555-0143', false);
+$cT = $commandeAuto('Therese', $LA, '418 555-0145');
+[$idR, $idS, $idT] = [(int) $cR['id'], (int) $cS['id'], (int) $cT['id']];
+$base->transaction(fn () => $ctx->paiements()->enregistrer($idT, 'encaissement', 'carte', 500, ['utilisateur_id' => $idGest]));
+$delai = max(1, (int) $reglagesSrv->valeur('delai_retrait_jours'));
+$base->executer('UPDATE lib_commandes SET prete_le = ? WHERE id IN (?, ?, ?, ?)', [Horloge::decale('-' . ($delai + 1) . ' days'), $idP, $idR, $idS, $idT]);
+$avis = $auto->derniersAvis();
+$avecAvis = array_map('intval', $base->colonne("SELECT DISTINCT commande_id FROM lib_courriels WHERE type = 'dernier_avis'"));
+verifier($avis >= 2 && in_array($idP, $avecAvis, true) && in_array($idR, $avecAvis, true) && !in_array($idS, $avecAvis, true) && !in_array($idT, $avecAvis, true),
+    'dernier avis aux commandes prêtes depuis le délai sans rien de payé ; pas sans courriel, pas déjà payée', [$avis, $avecAvis]);
+$m = attendreSujet(adresse('paulette'), '/^Vos livres vous attendent encore/u');
+verifier($m !== null && (string) $base->valeur("SELECT statut FROM lib_courriels WHERE type = 'dernier_avis' AND commande_id = ?", [$idP]) === 'envoye',
+    'le client reçoit le dernier avis avec la date limite');
+verifier($auto->derniersAvis() === 0, 'jamais deux derniers avis');
+verifier($auto->annulerOubliees() === [], 'aucune annulation avant une semaine');
+$ctx->messages()->ajouterClient($idR, 'Je passe samedi, merci de les garder.');
+$base->executer("UPDATE lib_courriels SET cree_le = ? WHERE type = 'dernier_avis' AND commande_id IN (?, ?)",
+    [Horloge::decale('-' . (Automatismes::JOURS_AVANT_ANNULATION + 1) . ' days'), $idP, $idR]);
+$annulees = $auto->annulerOubliees();
+$ctx->executerTachesApresReponse();
+verifier(in_array($cP['reference'], $annulees, true) && !in_array($cR['reference'], $annulees, true)
+    && commandeBase($idP)['statut'] === Commandes::ANNULEE && commandeBase($idR)['statut'] === Commandes::PRETE && alloue($idP) === 0,
+    'une semaine après l\'avis : annulée, livres remis en vente ; le client qui a répondu garde sa commande', $annulees);
+$m = attendreSujet(adresse('paulette'), '/annul/iu');
+verifier($m !== null && str_contains((string) $m['Text'], 'Comme annoncé dans notre dernier courriel') && str_contains((string) $m['Text'], 'repasser commande'),
+    'courriel d\'annulation automatique au client, sur un ton aimable');
+verifier($base->valeur("SELECT acteur FROM lib_journal WHERE action = 'commande.annuler' AND entite_id = ? ORDER BY id DESC LIMIT 1", [$idP]) === 'systeme',
+    'journal : annulation faite par la librairie toute seule');
+$r = $chef->get('journal');
+$textesAuto = array_column(array_filter($r['json']['entrees'] ?? [], static fn (array $e) => in_array($e['action'] ?? '', ['commande.dernier_avis', 'commande.preparer', 'commande.annuler'], true) && ($e['utilisateur'] ?? '') === 'Automatique'), 'texte');
+verifier($textesAuto !== [] && array_filter($textesAuto, static fn ($t) => !is_string($t) || $t === '' || preg_match('/\x{2014}|\x{2026}/u', $t)) === [],
+    'journal : chaque action automatique a un texte lisible', array_slice($textesAuto, 0, 4));
+
+/* ------------------------------------------------------------------ 17. résumé du matin */
+
+scenario('17. Résumé du matin');
+$d = $auto->donneesResume();
+$appeler = array_column($d['a_appeler'], null, 'commande_id');
+verifier(isset($appeler[$idS], $appeler[$idT]) && $appeler[$idS]['telephone'] === '418 555-0143' && !isset($appeler[$idR]),
+    'à appeler : la commande sans courriel (avec le numéro) et celle payée mais pas récupérée', $d['a_appeler']);
+verifier(in_array($idR, array_column($d['annulations_prevues'], 'commande_id'), true) && in_array($idR, array_column($d['messages'], 'commande_id'), true)
+    && in_array($idO = (int) $cO['id'], array_column($d['a_preparer'], 'commande_id'), true),
+    'annulation prévue, message du client à lire, commande à préparer', [$d['annulations_prevues'], $d['messages']]);
+verifier(in_array($cP['reference'], $d['fait']['annulees'], true) && $d['fait']['avis'] >= 2 && $d['fait']['pretes'] >= 2 && $d['a_faire'] > 0,
+    'fait tout seul depuis hier : préparations, derniers avis, annulation', $d['fait']);
+verifier($auto->resumeDuMatin(true) === count($destinataires), 'résumé envoyé à chaque membre averti');
+$m = attendreSujet(adresse('gestionnaire'), '/^Ce matin à la librairie/u');
+$html = (string) ($m['HTML'] ?? '');
+verifier($m !== null && str_contains($html, 'href="tel:+14185550143"') && str_contains($html, 'commande=' . $idR) && str_contains($html, 'commande=' . $idO . '&amp;action=preparer')
+    && !preg_match('/\x{2014}|\x{2026}|\x{2192}/u', $html . ($m['Text'] ?? '')),
+    'résumé : liens vers chaque commande, boutons pour appeler et préparer, sans tiret long ni points de suspension', $m === null ? null : $m['Subject']);
+$reglagesSrv->poserEtat('resume_matin', $aujourdhui, $reglagesSrv->etat('resume_matin'));
+verifier($auto->resumeDuMatin() === 0, 'un seul résumé par jour');
+$r = $chef->post('commandes/preparer', ['id' => $idO, 'version' => versionCommande($idO), 'notifier' => false]);
+verifier($r['statut'] === 200 && !$commandesSrv->annulableParClient(commandeBase($idO), $commandesSrv->lignes($idO)),
+    'préparée par l\'équipe : le client ne peut plus l\'annuler seul', $r);
+
+/* ------------------------------------------------------------------ 18. bilan du mois */
+
+scenario('18. Bilan du mois au comptable');
+verifier($auto->bilanDuMois(true, substr($aujourdhui, 0, 7)) === 1, 'bilan du mois envoyé à la personne choisie');
+$m = attendreSujet(adresse('comptable'), '/^Bilan de la librairie/u');
+$pieces = array_column($m['Attachments'] ?? [], 'FileName');
+verifier($m !== null && count($pieces) >= 2 && array_filter($pieces, static fn ($n) => !str_ends_with((string) $n, '.csv')) === [],
+    'bilan : chiffres du mois et fichiers CSV joints', $pieces);
+verifier((int) $base->valeur("SELECT COUNT(*) FROM lib_journal WHERE action = 'bilan.envoyer'") === 1, 'journal : bilan envoyé');
+
+/* ------------------------------------------------------------------ 19. virements Interac */
+
+scenario('19. Virements Interac reconnus');
+verifier(Interac::montant('Vous avez reçu 1 234,56 $ (CAD)') === 123456 && Interac::montant('sent you $1,234.56 (CAD)') === 123456 && Interac::montant('25,00 $') === 2500,
+    'montants en français et en anglais');
+verifier(Interac::telephone('Mon cell : (418) 555-0177') === '4185550177' && Interac::telephone('+1 418.555.0177') === '4185550177' && Interac::telephone('commande 12') === null,
+    'numéro de téléphone repéré dans le message du virement');
+verifier(Interac::referenceCommande('pour la commande lib 2026 12') === 'LIB-2026-0012', 'numéro de commande écrit à la main reconnu');
+$texteInterac = static fn (string $nom, string $montant, string $message, string $reference): string
+    => "Bonjour LIBRAIRIE,\n\n{$nom} vous a envoyé {$montant} \$ (CAD) et l'argent a été déposé automatiquement dans votre compte.\n\nMessage : {$message}\n\nNuméro de référence : {$reference}\n";
+$avisLu = Interac::lire(['de' => 'notify@payments.interac.ca', 'sujet' => 'Virement INTERAC : Votre argent a été déposé automatiquement', 'texte' => $texteInterac('MARIE TREMBLAY', '20,00', 'Commande LIB-2026-0003', 'CA1MRqP4Y7tZ')]);
+verifier($avisLu === ['montant_cents' => 2000, 'expediteur' => 'MARIE TREMBLAY', 'message' => 'Commande LIB-2026-0003', 'reference' => 'CA1MRqP4Y7tZ', 'depose' => true, 'officiel' => true],
+    'avis Interac lu : montant, expéditeur, message, référence, déposé', $avisLu);
+verifier(Interac::lire(['de' => 'ami@exemple.test', 'sujet' => 'Bonjour', 'texte' => 'Je vous dois 20,00 $']) === null, 'un courriel ordinaire n\'est pas un avis Interac');
+
+$interac = $ctx->service(Interac::class);
+$avisPour = static fn (string $message, string $reference, int $montant = 2000, string $nom = 'MARIE TREMBLAY', bool $depose = true): array
+    => ['montant_cents' => $montant, 'expediteur' => $nom, 'message' => $message, 'reference' => $reference, 'depose' => $depose, 'officiel' => true];
+$raisonInterac = static fn (): string => (string) (json_decode((string) $base->valeur("SELECT parametres FROM lib_courriels WHERE type = 'equipe_interac' ORDER BY id DESC LIMIT 1"), true)['raison'] ?? '');
+$c1 = $commandeAuto('Josee', $LA, '418 555-0171');
+$id1 = (int) $c1['id'];
+verifier($interac->traiter($avisPour('Commande ' . $c1['reference'], 'REFESSAI0001'), true, null) === 'enregistre'
+    && commandeBase($id1)['statut_paiement'] === 'payee'
+    && $base->valeur("SELECT acteur FROM lib_journal WHERE action = 'paiement.enregistrer' AND entite_id = ? ORDER BY id DESC LIMIT 1", [$id1]) === 'systeme'
+    && courrielEnFile('paiement', adresse('josee')),
+    'numéro de commande dans le message : virement enregistré tout seul, reçu envoyé au client');
+verifier($interac->traiter($avisPour('Commande ' . $c1['reference'], 'REFESSAI0001'), true, null) === 'deja_enregistre'
+    && (int) $base->valeur("SELECT COUNT(*) FROM lib_paiements WHERE reference = 'REFESSAI0001'") === 1, 'même avis reçu deux fois : un seul paiement');
+$c2 = $commandeAuto('Karine', $LA, '418 555-0172');
+verifier($interac->traiter($avisPour('pour mon fils, 418-555-0172', 'REFESSAI0002', 2000, 'PAUL GAGNON'), true, null) === 'enregistre'
+    && commandeBase((int) $c2['id'])['statut_paiement'] === 'payee', 'numéro de téléphone dans le message : relié à la bonne commande');
+$c3 = $commandeAuto('Gaelle', $LA, null, true, 'Nomade');
+verifier($interac->traiter($avisPour('merci', 'REFESSAI0003', 2000, 'GAËLLE NOMADE'), true, null) === 'enregistre'
+    && commandeBase((int) $c3['id'])['statut_paiement'] === 'payee', 'sans indice : nom de l\'expéditeur et montant exact');
+$c4 = $commandeAuto('Ursule', $LA, '418 555-0174');
+$id4 = (int) $c4['id'];
+$nbInterac = static fn (): int => (int) $base->valeur("SELECT COUNT(*) FROM lib_courriels WHERE type = 'equipe_interac'");
+$avant = $nbInterac();
+verifier($interac->traiter($avisPour($c4['reference'], 'REFESSAI0004'), false, null) === 'a_confirmer' && (int) commandeBase($id4)['paye_cents'] === 0
+    && $nbInterac() === $avant + count($destinataires) && $raisonInterac() === 'non_authentifie',
+    'avis non authentifié : rien d\'enregistré, les membres avertis confirment d\'un clic', $raisonInterac());
+verifier($interac->traiter($avisPour($c4['reference'], 'REFESSAI0005', 5000), true, null) === 'a_confirmer' && $raisonInterac() === 'montant',
+    'montant plus grand que le reste à payer : à confirmer', $raisonInterac());
+verifier($interac->traiter($avisPour($c4['reference'], 'REFESSAI0006', 2000, 'URSULE AUTO', false), true, null) === 'a_confirmer' && $raisonInterac() === 'a_accepter',
+    'virement pas encore déposé : à accepter d\'abord', $raisonInterac());
+verifier($interac->traiter($avisPour('LIB-2026-9999', 'REFESSAI0007'), true, null) === 'a_confirmer' && $raisonInterac() === 'reference_inconnue',
+    'numéro de commande inconnu : à confirmer', $raisonInterac());
+$reglagesSrv->enregistrer(['automatismes' => ['prete_auto' => true, 'annulation_oubli' => true, 'resume_matin' => true, 'bilan_mensuel' => true, 'interac_auto' => false]], $idAdminInvite);
+verifier($interac->traiter($avisPour($c4['reference'], 'REFESSAI0008'), true, null) === 'a_confirmer' && $raisonInterac() === 'reglage',
+    'reconnaissance coupée dans Réglages : toujours à confirmer', $raisonInterac());
+$reglagesSrv->enregistrer(['automatismes' => ['prete_auto' => true, 'annulation_oubli' => true, 'resume_matin' => true, 'bilan_mensuel' => true, 'interac_auto' => true]], $idAdminInvite);
+verifier((int) $base->valeur("SELECT COUNT(*) FROM lib_journal WHERE action = 'interac.a_confirmer'") >= 5, 'journal : chaque virement à confirmer est noté');
+
+/* ------------------------------------------------------------------ 20. boîte de réception */
+
+scenario('20. Boîte de réception : courriels lus, réponses rangées, relève IMAP');
+$mp = "From: =?UTF-8?B?" . base64_encode('Élodie Côté') . "?= <Elodie@Exemple.test>\r\nSubject: =?UTF-8?Q?Question_=C3=A0_propos_du_livre?=\r\nMIME-Version: 1.0\r\n"
+    . "Content-Type: multipart/alternative; boundary=\"b1\"\r\n\r\n--b1\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n"
+    . "Bonjour, est-ce que le livre est arriv=C3=A9 ?\r\n\r\nEnvoy=C3=A9 de mon iPhone\r\n--b1\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n<p>Bonjour</p>\r\n--b1--\r\n";
+$lu = Mime::analyser($mp);
+verifier($lu['de'] === 'elodie@exemple.test' && $lu['de_nom'] === 'Élodie Côté' && $lu['sujet'] === 'Question à propos du livre'
+    && Mime::sansCitation($lu['texte']) === 'Bonjour, est-ce que le livre est arrivé ?',
+    'courriel lu : nom et sujet encodés, texte quoted-printable, signature du téléphone retirée', $lu);
+$html64 = "From: a@exemple.test\r\nSubject: Test\r\nContent-Type: text/html; charset=ISO-8859-1\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+    . chunk_split(base64_encode(mb_convert_encoding('<div>Bonjour&nbsp;! Je viendrai à 14&nbsp;h.</div><br><blockquote>Ancien message</blockquote>', 'ISO-8859-1', 'UTF-8')));
+$lu = Mime::analyser($html64);
+verifier(str_contains($lu['texte'], 'Je viendrai à 14 h.'), 'courriel en HTML seulement, base64 et ISO-8859-1 : texte lisible', $lu['texte']);
+$citations = [
+    "Oui, merci.\n\nLe lun. 7 déc. 2026, à 10 h 12, Librairie <librairie@exemple.test> a écrit :\n> Bonjour" => 'Oui, merci.',
+    "Thanks!\n\nOn Mon, Dec 7, 2026 at 10:12 AM Librairie <librairie@exemple.test>\nwrote:\n> Hello" => 'Thanks!',
+    "Parfait.\n\nDe : Librairie <librairie@exemple.test>\nEnvoyé : 7 décembre 2026 10:12\nÀ : Moi\nObjet : Commande" => 'Parfait.',
+    "Je passe demain.\n\n-----Message d'origine-----\nDe : Librairie" => 'Je passe demain.',
+];
+$malLues = array_filter($citations, static fn (string $attendu, string $texte) => Mime::sansCitation($texte) !== $attendu, ARRAY_FILTER_USE_BOTH);
+verifier($malLues === [], 'citations retirées : Gmail en français et en anglais (attribution coupée), Outlook, message d\'origine', array_map(static fn ($t) => Mime::sansCitation($t), array_keys($malLues)));
+verifier(Dkim::enteteRelaxed("A: X\r\n") . Dkim::enteteRelaxed("B : Y\t\r\n\tZ  \r\n") === "a:X\r\nb:Y Z\r\n"
+    && Dkim::corpsRelaxed(" C \r\nD \t E\r\n\r\n\r\n") === " C\r\nD E\r\n" && Dkim::corpsSimple(" C \r\nD \t E\r\n\r\n\r\n") === " C \r\nD \t E\r\n",
+    'DKIM : mise en forme conforme aux exemples de la RFC 6376 (section 3.4.5)');
+
+putenv('LIBRAIRIE_IMAP_PASSWORD=essai-é-local');
+$boite = $ctx->service(Boite::class);
+$adresseBoite = mb_strtolower($config->get('LIBRAIRIE_MAIL_FROM'));
+verifier($boite->etat() === ['active' => true, 'adresse' => $adresseBoite], 'boîte branchée dans ce processus d\'essai', $boite->etat());
+$cB = $commandeAuto('Berthe', $LA, '418 555-0151');
+$idB = (int) $cB['id'];
+$m = attendreSujet(adresse('berthe'), '/est reçue/u');
+$idCourriel = '<' . (string) ($m['MessageID'] ?? '') . '>';
+verifier($m !== null && $boite->commandeCitee($idCourriel) === $idB, 'courriel de commande : identifiant signé, reconnu dans la réponse', $idCourriel);
+verifier($boite->commandeCitee('<lib.c' . $idB . '.000000000000.ab12@vasesdhonneurchicoutimi.org>') === null, 'identifiant à la signature fausse : ignoré');
+
+$brutCourriel = static function (string $de, string $sujet, string $texte, array $entetes = []): string {
+    $lignes = ['From: ' . $de, 'To: librairie@vasesdhonneurchicoutimi.org', 'Subject: ' . mb_encode_mimeheader($sujet, 'UTF-8', 'B'), 'Date: ' . date(DATE_RFC2822),
+        'Message-ID: <' . bin2hex(random_bytes(8)) . '@essai.test>', 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: 8bit'];
+    foreach ($entetes as $nom => $valeur) {
+        $lignes[] = $nom . ': ' . $valeur;
+    }
+
+    return implode("\r\n", $lignes) . "\r\n\r\n" . str_replace("\n", "\r\n", $texte) . "\r\n";
+};
+$citation = "\n\nLe lun. 7 déc. 2026, à 10 h 12, Librairie Vases d'Honneur <librairie@vasesdhonneurchicoutimi.org> a écrit :\n> Bonjour Berthe,\n> Votre commande est bien reçue.";
+$deBerthe = 'Berthe Auto <' . adresse('berthe') . '>';
+$brut1 = $brutCourriel($deBerthe, 'Re: Votre commande ' . $cB['reference'] . ' est reçue et prête', 'Merci beaucoup, je passe samedi matin.' . $citation, ['In-Reply-To' => $idCourriel, 'References' => $idCourriel]);
+$nbEquipe = static fn (): int => (int) $base->valeur("SELECT COUNT(*) FROM lib_courriels WHERE type = 'equipe_message' AND commande_id = ?", [$idB]);
+$avant = $nbEquipe();
+verifier($boite->traiter($brut1) === 'reponse_client', 'réponse du client : rangée dans le fil de sa commande');
+$dernier = $base->ligne('SELECT auteur, utilisateur_id, texte FROM lib_messages WHERE commande_id = ? ORDER BY id DESC LIMIT 1', [$idB]);
+verifier(($dernier['auteur'] ?? '') === 'client' && ($dernier['texte'] ?? '') === 'Merci beaucoup, je passe samedi matin.' && $nbEquipe() > $avant,
+    'seul le texte du client est gardé (sans la citation) et l\'équipe est prévenue', $dernier);
+verifier($boite->traiter($brut1) === 'deja_vu', 'même courriel relevé deux fois : rangé une seule fois');
+$brut2 = $brutCourriel('Gestionnaire <' . adresse('gestionnaire') . '>', 'Re: Nouvelle commande ' . $cB['reference'],
+    "Bonjour Berthe, vos livres vous attendent au comptoir.\n\nEnvoyé de mon iPhone" . $citation, ['In-Reply-To' => $idCourriel]);
+verifier($boite->traiter($brut2) === 'reponse_equipe', 'réponse d\'un membre depuis sa propre messagerie : envoyée au client comme message de la librairie');
+$dernier = $base->ligne('SELECT auteur, utilisateur_id, texte FROM lib_messages WHERE commande_id = ? ORDER BY id DESC LIMIT 1', [$idB]);
+$ctx->executerTachesApresReponse();
+$m = attendreSujet(adresse('berthe'), '/^Message de la librairie/u');
+verifier(($dernier['auteur'] ?? '') === 'equipe' && (int) ($dernier['utilisateur_id'] ?? 0) === $idGest && ($dernier['texte'] ?? '') === 'Bonjour Berthe, vos livres vous attendent au comptoir.'
+    && $m !== null && ($m['ReplyTo'][0]['Address'] ?? '') === $adresseBoite && $boite->commandeCitee('<' . $m['MessageID'] . '>') === $idB,
+    'le client reçoit le message ; sa réponse reviendra dans la boîte, reliée à sa commande', [$dernier, $m['ReplyTo'] ?? null]);
+$brut3 = $brutCourriel('Compta <' . adresse('comptable') . '>', 'Re: commande', 'Je regarde la facture.', ['In-Reply-To' => $idCourriel]);
+verifier($boite->traiter($brut3) === 'transfere', 'membre sans accès aux commandes : transmis à l\'équipe, rien n\'est envoyé au client');
+$nbTransferes = static fn (): int => (int) $base->valeur("SELECT COUNT(*) FROM lib_courriels WHERE type = 'equipe_courriel'");
+$avant = $nbTransferes();
+$brut4 = $brutCourriel('Inconnu <inconnu@exemple.test>', 'Question', 'Avez-vous la Bible en gros caractères ?', ['In-Reply-To' => '<lib.c' . $idB . '.000000000000.ab12@vasesdhonneurchicoutimi.org>']);
+verifier($boite->traiter($brut4) === 'transfere' && $nbTransferes() === $avant + count($destinataires), 'courriel d\'une autre personne (signature fausse) : transmis aux membres avertis');
+$brut5 = $brutCourriel($deBerthe, 'Question sur ' . $cB['reference'], 'Puis-je ajouter un deuxième exemplaire ?');
+verifier($boite->traiter($brut5) === 'reponse_client', 'nouveau courriel du client avec son numéro de commande : rangé dans sa commande');
+$brut6 = $brutCourriel($deBerthe, 'Réponse automatique : absente', 'Je suis absente jusqu\'au 15.', ['Auto-Submitted' => 'auto-replied']);
+verifier($boite->traiter($brut6) === 'automatique', 'réponse automatique : ignorée');
+verifier($boite->traiter($brutCourriel('Gestionnaire <' . adresse('gestionnaire') . '>', 'Re: Ce matin à la librairie', 'Bien reçu.')) === 'ignore', 'réponse d\'un membre au résumé : rien à ranger');
+verifier($boite->traiter($brutCourriel('Librairie <' . $adresseBoite . '>', 'Copie', 'Essai')) === 'ignore', 'courriel de la librairie elle-même : ignoré');
+
+// Avis Interac par la boîte : authentifié par une signature DKIM (clé d'essai au lieu du DNS).
+$optionsCle = ['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA];
+$cnf = dirname(PHP_BINARY) . '/extras/ssl/openssl.cnf';
+if (is_file($cnf)) {
+    $optionsCle['config'] = $cnf;
+}
+$cleDkim = openssl_pkey_new($optionsCle);
+$publique = (string) preg_replace('/-----[^-]+-----|\s+/', '', (string) openssl_pkey_get_details($cleDkim)['key']);
+file_put_contents($temporaire . '/dkim.json', json_encode(['essai._domainkey.interac.ca' => 'v=DKIM1; k=rsa; p=' . $publique]));
+putenv('LIBRAIRIE_DKIM_ESSAI=' . $temporaire . '/dkim.json');
+$avisInterac = static function (string $message, string $reference, bool $signer, ?callable $alterer = null) use ($texteInterac, $cleDkim): string {
+    $lignes = [
+        'From: Interac <notify@payments.interac.ca>',
+        'To: librairie@vasesdhonneurchicoutimi.org',
+        'Subject: ' . mb_encode_mimeheader('Virement INTERAC : Votre argent a été déposé automatiquement', 'UTF-8', 'B'),
+        'Date: ' . date(DATE_RFC2822),
+        'Message-ID: <' . bin2hex(random_bytes(8)) . '@payments.interac.ca>',
+        'MIME-Version: 1.0',
+        'Content-Type: text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding: 8bit',
+    ];
+    $entetes = implode("\r\n", $lignes);
+    $corps = str_replace("\n", "\r\n", $texteInterac('VIVIANE AUTO', '20,00', $message, $reference));
+    if ($signer) {
+        $noms = ['from', 'to', 'subject', 'date', 'message-id'];
+        $valeur = 'v=1; a=rsa-sha256; c=relaxed/relaxed; d=interac.ca; s=essai; h=' . implode(':', $noms)
+            . '; bh=' . base64_encode(hash('sha256', Dkim::corpsRelaxed($corps), true)) . '; b=';
+        $donnees = '';
+        // Un en-tête replié (sujet encodé) reste un seul en-tête.
+        foreach (array_slice($lignes, 0, 5) as $ligne) {
+            $donnees .= Dkim::enteteRelaxed($ligne);
+        }
+        $donnees .= rtrim(Dkim::enteteRelaxed('DKIM-Signature: ' . $valeur), "\r\n");
+        openssl_sign($donnees, $signature, $cleDkim, OPENSSL_ALGO_SHA256);
+        $entetes = 'DKIM-Signature: ' . $valeur . base64_encode($signature) . "\r\n" . $entetes;
+    }
+    $brut = $entetes . "\r\n\r\n" . $corps;
+
+    return $alterer !== null ? $alterer($brut) : $brut;
+};
+$c5 = $commandeAuto('Viviane', $LA, '418 555-0175');
+$id5 = (int) $c5['id'];
+$signe = $avisInterac('Commande ' . $c5['reference'], 'REFESSAI0010', true);
+verifier((new Dkim(static fn (string $nom): ?string => $nom === 'essai._domainkey.interac.ca' ? 'v=DKIM1; k=rsa; p=' . $publique : null))->domainesValides($signe) === ['interac.ca'],
+    'signature DKIM vérifiée avec la clé publique');
+verifier($boite->traiter($avisInterac('Commande ' . $c5['reference'], 'REFESSAI0011', false)) === 'interac_a_confirmer' && (int) commandeBase($id5)['paye_cents'] === 0,
+    'avis Interac sans signature : jamais enregistré seul (un faux avis ne paie rien)');
+$falsifie = $avisInterac('Commande ' . $c5['reference'], 'REFESSAI0012', true, static fn (string $b) => str_replace('VIVIANE AUTO', 'VIVIANE AUTRE', $b));
+verifier($boite->traiter($falsifie) === 'interac_a_confirmer' && (int) commandeBase($id5)['paye_cents'] === 0, 'avis signé puis modifié : signature refusée');
+verifier($boite->traiter($signe) === 'interac_enregistre' && commandeBase($id5)['statut_paiement'] === 'payee', 'avis Interac authentique : virement enregistré tout seul');
+
+// Relève par IMAP (faux serveur local) : chaque courriel est rangé puis déplacé dans « Librairie-traites ».
+$lancerImap = static function (array $messages, string $motDePasse) use ($temporaire): array {
+    $dossier = $temporaire . '/imap-' . bin2hex(random_bytes(3));
+    mkdir($dossier);
+    foreach (array_values($messages) as $i => $brut) {
+        file_put_contents(sprintf('%s/%02d.eml', $dossier, $i + 1), $brut);
+    }
+    $proc = proc_open([PHP_BINARY, __FILE__, '--imap-essai', $dossier, $motDePasse], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $tubes);
+    $port = (int) trim((string) fgets($tubes[1]));
+    putenv('LIBRAIRIE_IMAP_HOST=127.0.0.1');
+    putenv('LIBRAIRIE_IMAP_PORT=' . $port);
+    putenv('LIBRAIRIE_IMAP_SECURE=none');
+
+    return [$proc, $tubes, $dossier];
+};
+$finImap = static function (array $lance): array {
+    [$proc, $tubes, $dossier] = $lance;
+    $erreurs = stream_get_contents($tubes[2]);
+    fclose($tubes[1]);
+    fclose($tubes[2]);
+    proc_close($proc);
+
+    return (json_decode((string) @file_get_contents($dossier . '/resultat.json'), true) ?: []) + ['stderr' => $erreurs];
+};
+$lance = $lancerImap([
+    $brutCourriel($deBerthe, 'Re: commande', 'Je viendrai avec ma fille.' . $citation, ['In-Reply-To' => $idCourriel]),
+    $brutCourriel('Voisin <voisin@exemple.test>', 'Horaires de la librairie', 'Êtes-vous ouverts le dimanche après le culte ?'),
+    $brutCourriel('Robot <robot@exemple.test>', 'Accusé de réception', 'Votre message a bien été reçu.', ['Auto-Submitted' => 'auto-generated']),
+], 'essai-é-local');
+$releve = $boite->relever();
+$resultatImap = $finImap($lance);
+ksort($releve);
+verifier($releve === ['automatique' => 1, 'reponse_client' => 1, 'transfere' => 1] && ($resultatImap['connecte'] ?? false) === true
+    && ($resultatImap['crees'] ?? null) === ['INBOX.Librairie-traites'] && array_column($resultatImap['deplaces'] ?? [], 0) === [1, 2, 3],
+    'relève IMAP : mot de passe accentué envoyé en littéral, 3 courriels rangés, déplacés dans INBOX.Librairie-traites', [$releve, $resultatImap]);
+$lance = $lancerImap([$brutCourriel('Voisin <voisin@exemple.test>', 'Autre question', 'Merci.')], 'un-autre-mot-de-passe');
+try {
+    $boite->relever();
+    $refus = null;
+} catch (\RuntimeException $e) {
+    $refus = $e->getMessage();
+}
+$finImap($lance);
+verifier(is_string($refus) && str_contains($refus, 'refusée') && !str_contains($refus, 'essai-é-local'), 'mauvais mot de passe : erreur claire, sans le mot de passe', $refus);
+
+// La tâche automatique complète (comme le Cron) : relève la boîte, puis vide la file de courriels.
+$lance = $lancerImap([$brutCourriel('Voisin <voisin@exemple.test>', 'Dons de livres', 'Je peux donner quelques livres pour la table.')], 'essai-é-local');
+$tache = proc_open([PHP_BINARY, __DIR__ . '/../../public/api/_lib/cli/librairie-taches.php', '--horaire'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $tubesTache);
+$sortieTache = (string) stream_get_contents($tubesTache[1]);
+$erreursTache = (string) stream_get_contents($tubesTache[2]);
+fclose($tubesTache[1]);
+fclose($tubesTache[2]);
+$codeTache = proc_close($tache);
+$finImap($lance);
+verifier($codeTache === 0 && str_contains($sortieTache, 'boîte de réception, 1 transfere') && preg_match('/courriel\(s\) envoyé\(s\), 0 échec/u', $sortieTache) === 1,
+    'tâche automatique : relève la boîte, puis envoie la file sans échec', [$codeTache, $sortieTache, $erreursTache]);
+$m = attendreSujet(adresse('gestionnaire'), '/^Courriel reçu de Voisin : Dons de livres/u');
+verifier($m !== null && ($m['ReplyTo'][0]['Address'] ?? '') === 'voisin@exemple.test' && str_contains((string) $m['Text'], 'Je peux donner quelques livres'),
+    'courriel transmis au membre averti : sa réponse part directement à l\'expéditeur');
+$m = attendreSujet(adresse('gestionnaire'), '/^Virement Interac de URSULE AUTO/u') ?? attendreSujet(adresse('gestionnaire'), '/^Virement Interac de MARIE TREMBLAY/u');
+verifier($m !== null && str_contains((string) $m['HTML'], 'action=encaisser') && str_contains((string) $m['HTML'], 'mode=interac'),
+    'virement à confirmer : bouton qui ouvre la commande avec le paiement déjà rempli', $m === null ? null : $m['Subject']);
+foreach (['LIBRAIRIE_IMAP_PASSWORD', 'LIBRAIRIE_IMAP_HOST', 'LIBRAIRIE_IMAP_PORT', 'LIBRAIRIE_IMAP_SECURE', 'LIBRAIRIE_DKIM_ESSAI'] as $variable) {
+    putenv($variable);
+}
 
 /* ------------------------------------------------------------------ bilan */
 

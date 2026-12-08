@@ -434,7 +434,7 @@ financiers (`ventes_*`, `encaisse_cents`, `a_recevoir_cents`,
 | POST | `stock/inventaire` | `stock.gerer` | `{"lignes":[{"livre_id","compte"}],"note","desallouer":false}` | `{"ok":true,"ecarts":[{"livre_id","avant","apres"}],"commandes_completees":[...]}` |
 | GET | `receptions` | `catalogue.voir` | `page` | `{"ok":true,"receptions":[{"id","date","fournisseur","reference_facture","total_cents","nb_exemplaires","utilisateur"}],"pagination"}` |
 | GET | `receptions/detail` | `catalogue.voir` | `id` | `{"ok":true,"reception":{...,"lignes":[{"livre_id","titre","collection","tome","quantite","cout_unitaire_cents"}],"depense_id"}}` |
-| POST | `receptions/enregistrer` | `stock.gerer` | idem ; `{"cle_idempotence","fournisseur_id"?,"date","reference_facture"?,"note"?,"lignes":[{"livre_id","quantite","cout_unitaire_cents"}],"creer_depense":true,"mode_paiement":"interac"}` | `201 {"ok":true,"reception_id","commandes_completees":["LIB-2026-0040"],"alertes_en_file":n}` |
+| POST | `receptions/enregistrer` | `stock.gerer` | idem ; `{"cle_idempotence","fournisseur_id"?,"date","reference_facture"?,"note"?,"lignes":[{"livre_id","quantite","cout_unitaire_cents"}],"creer_depense":true,"mode_paiement":"interac"}` | `201 {"ok":true,"reception_id","commandes_completees":["LIB-2026-0040"],"commandes_pretes":["LIB-2026-0040"],"alertes_en_file":n}` (`commandes_pretes` : celles marquées prêtes toutes seules) |
 | POST | `stock/recalculer` | `stock.gerer` | `{}` | `{"ok":true,"corriges":[{"livre_id","avant","apres"}]}` |
 
 ### 6.5 Commandes
@@ -538,9 +538,9 @@ du stock. `clotures` = `SessionCaisse[]` fermées dans la période.
 
 | Méthode | Route | Perm. | Corps | Réponse |
 |---|---|---|---|---|
-| GET | `reglages` | `reglages.gerer` | | `{"ok":true,"reglages":Reglages}` |
+| GET | `reglages` | `reglages.gerer` | | `{"ok":true,"reglages":Reglages,"membres":[{"id","nom","courriel","role","role_libelle","compta","invitation"}],"boite":{"active","adresse"}}` |
 | GET | `reglages/publics` | session | | `{"ok":true,"reglages":ReglagesPublics,"rabais_max_vendeur_pct":n}` (pour la caisse et la saisie téléphone) |
-| POST | `reglages/enregistrer` | `reglages.gerer` | `Reglages` (partiel accepté) | `{"ok":true,"reglages"}` |
+| POST | `reglages/enregistrer` | `reglages.gerer` | `Reglages` (partiel accepté) | `{"ok":true,"reglages","membres","boite"}` |
 | GET | `equipe` | `equipe.gerer` | | `{"ok":true,"utilisateurs":[{"id","nom","courriel","role","actif","invitation_en_attente","derniere_connexion_le","cree_le","sessions_actives"}]}` |
 | POST | `equipe/inviter` | `equipe.gerer` | `{"nom","courriel","role"}` | `201 {"ok":true,"utilisateur"}` (courriel d'invitation) |
 | POST | `equipe/modifier` | `equipe.gerer` | `{"id","nom"?,"role"?,"actif"?}` | `{"ok":true,"utilisateur"}` ; refus de retirer le dernier administrateur actif ou de se désactiver soi-même ; rôle ou activité changés : sessions et appareils fermés |
@@ -550,7 +550,13 @@ du stock. `clotures` = `SessionCaisse[]` fermées dans la période.
 
 `Reglages` = `ReglagesPublics` (avec `modes_retrait[].actif`), plus
 `courriel_reponse` (adresse de réponse des courriels), `notifications_equipe`
-(liste de courriels), `rabais_max_vendeur_pct` (0 à 100, défaut 10).
+(liste de courriels en plus des membres avertis), `rabais_max_vendeur_pct` (0 à 100, défaut 10),
+`membres_avertis` (identifiants de 0 à 5 membres actifs qui reçoivent les courriels de
+l'équipe à l'adresse de leur compte), `bilan_membres` (0 à 5 membres avec
+`compta.voir` ; vide : les comptables actifs) et `automatismes`
+(`{"prete_auto","annulation_oubli","resume_matin","bilan_mensuel","interac_auto"}`,
+booléens, tous `true` par défaut). Un membre désactivé ne reçoit plus rien, sans
+qu'on touche au réglage.
 Aucun réglage de taxes : pas d'objet `taxes` dans `Reglages`, et `reglages/enregistrer` ignore un champ `taxes` reçu.
 Le `texte` du journal est rédigé au moment de la lecture à partir des
 identifiants (jamais stocké avec des noms).
@@ -560,14 +566,19 @@ identifiants (jamais stocké avec des noms).
 | Type | Destinataire | Déclencheur | File |
 |---|---|---|---|
 | `confirmation` | client | commande créée (référence, récapitulatif, retrait, paiement, lien de suivi) | oui |
-| `equipe_nouvelle` | `notifications_equipe` | commande créée | oui |
-| `prete` | client | commande ou partie marquée prête (avec `notifier`) | oui |
+| `equipe_nouvelle` | équipe (1) | commande créée (boutons « Ouvrir », « Marquer prête », « Enregistrer le virement », « Appeler ») | oui |
+| `prete` | client | commande ou partie marquée prête (avec `notifier`), ou prête toute seule à la réception des livres | oui |
 | `annulee` | client | annulation (par l'équipe ou le client) | oui |
 | `paiement` | client | encaissement enregistré avec `recu_courriel` (reçu) | oui |
 | `recu_caisse` | client | vente ou retrait au comptoir avec `envoyer_recu` | oui |
 | `message` | client | message de l'équipe | oui |
-| `equipe_message` | `notifications_equipe` | message d'un client (un courriel au plus par commande et par heure) | oui |
-| `equipe_annulee` | `notifications_equipe` | commande annulée par le client depuis son suivi | oui |
+| `equipe_message` | équipe (1) | message d'un client, écrit dans son suivi ou en réponse à un courriel (un courriel au plus par commande et par heure) | oui |
+| `equipe_annulee` | équipe (1) | commande annulée par le client depuis son suivi | oui |
+| `dernier_avis` | client | Cron : prête depuis `delai_retrait_jours`, rien de payé ni remis, deux jours au moins après le rappel ; donne la date limite | non (immédiat) |
+| `equipe_resume` | équipe (1) | Cron : résumé du matin, vers 7 h, seulement s'il y a quelque chose à faire | non (immédiat) |
+| `equipe_bilan` | `bilan_membres` ou comptables | Cron : le 1er du mois à partir de 7 h, bilan du mois passé avec trois fichiers CSV joints | non (immédiat) |
+| `equipe_interac` | équipe (1) | avis Interac reçu dans la boîte et pas enregistré tout seul (bouton par commande possible, paiement prérempli) | oui |
+| `equipe_courriel` | équipe (1) | courriel reçu dans la boîte qui n'est ni une réponse rangée ni un avis Interac (adresse de réponse : l'expéditeur) | oui |
 | `rappel_retrait` | client | Cron : prête depuis plus de `delai_retrait_jours / 2` jours, une seule fois | oui |
 | `alerte_dispo` | inscrit liste d'attente | livre redevenu réservable (lots de 50 par passage du Cron) | oui |
 | `code_client` | client | demande de code | non (immédiat) |
@@ -586,6 +597,19 @@ respectent les règles de ton du plan.
 généré et son hachage remplace `jeton_hash` de l'alerte. Le lien et l'en-tête
 `List-Unsubscribe` pointent vers `LIBRAIRIE_URL/librairie.html#alerte-retirer=<JETON>`
 (adresse HTTPS d'une page, sans `List-Unsubscribe-Post`).
+
+(1) Équipe : l'adresse de connexion des `membres_avertis` actifs, puis
+`notifications_equipe`. Les boutons des courriels de l'équipe ouvrent la gestion sur
+`#/commandes?commande=<id>&action=<preparer|encaisser|repondre>` (avec
+`montant`, `mode`, `reference` pour `encaisser`) : l'action demandée s'affiche,
+déjà remplie, et rien n'est fait sans confirmation. Les paramètres d'action sont
+retirés de l'adresse une fois lus.
+
+Chaque courriel d'une commande porte un `Message-ID` signé
+(`<lib.c<id>.<hmac12>.<hasard>@domaine>`). Quand la boîte de réception est branchée,
+l'adresse de réponse des courriels des commandes est cette boîte, et une réponse qui
+cite cet identifiant est rangée dans le fil de la bonne commande. Tous les courriels
+partent avec `Auto-Submitted: auto-generated`.
 
 ## 8. Écarts
 
@@ -643,3 +667,11 @@ généré et son hachage remplace `jeton_hash` de l'alerte. Le lien et l'en-têt
 - 2026-12-07, série et tome (ajouts) : `collection` et `tome` dans `caisse` (livres), `stock`, `commandes/detail` et le suivi client (`lignes`), `receptions/detail` (`lignes`), `tableau` (`meilleurs`, `stock_faible`, `a_paraitre`) et `compta/resume` (`par_livre`). Les exports `lignes` et `stock`, le journal d'activité et les courriels (reçus, commande prête, « Prévenez-moi ») écrivent « Titre (Série, tome N) ». Raison : plusieurs tomes d'une même série portent le même titre.
 - 2026-12-07, courriel `annulee` : la phrase du remboursement dit le moyen (« par virement Interac », « en argent comptant », « sur votre carte », « par chèque »), lu dans le paramètre `rembourse_mode` mis en file par `commandes/annuler`.
 - 2026-12-07, `livres/dupliquer` : la copie n'a pas d'ISBN (un code-barres désigne un seul livre). `livres/enregistrer` avertit (`avertissements`) si l'ISBN est déjà celui d'un autre livre, sans bloquer.
+- 2026-12-08, courriels de l'équipe et tâches automatiques (tous les changements sont additifs, aucune modification de la base : les repères des tâches sont des lignes `etat.*` de `lib_reglages`, ignorées par `Reglages::tous()`) :
+  - Membres avertis : voir `Reglages` (section 6.9) et la note (1) de la section 7. `notifications_equipe` reste pour les adresses sans compte.
+  - Commande prête toute seule (`automatismes.prete_auto`) : à la création si tout est en stock (journal `commande.preparer` par `systeme`, détails `automatique: true` ; le courriel `confirmation` dit alors « reçue et prête »), et à l'attribution du stock (réception, annulation, inventaire) dès qu'une commande n'attend plus rien (courriel `prete`). Le client peut encore annuler lui-même une commande devenue prête toute seule, tant que rien n'est payé ni remis (`annulable` de `CommandeClient`) ; une commande préparée par l'équipe ne l'est plus.
+  - Commandes oubliées (`automatismes.annulation_oubli`) : `dernier_avis` à la date du délai de retrait (jamais pour une commande payée, en partie remise ou sans courriel, ni le même jour que le rappel), puis annulation par `systeme` une semaine plus tard si le client n'a rien écrit depuis (motif « Commande non récupérée après le dernier avis », livres remis en vente, courriel `annulee` aimable). Les commandes sans courriel ou payées sont listées dans le résumé du matin, avec le numéro à appeler.
+  - Boîte de réception (facultative) : avec `LIBRAIRIE_IMAP_PASSWORD` dans `evh_private/.env` (et au besoin `LIBRAIRIE_IMAP_USER`, par défaut `LIBRAIRIE_MAIL_FROM`, `LIBRAIRIE_IMAP_HOST` = `imap.hostinger.com`, `LIBRAIRIE_IMAP_PORT` = 993, `LIBRAIRIE_IMAP_SECURE` = `ssl`), la tâche automatique relève les 14 derniers jours (40 courriels au plus par passage) et range chaque courriel dans le dossier `Librairie-traites` : réponse d'un client (texte sans la citation, ajouté au fil, équipe prévenue), réponse d'un membre qui a `commandes.gerer` (envoyée au client comme message de la librairie), avis Interac, réponses automatiques ignorées, le reste transmis par `equipe_courriel`. Sans référence signée, un courriel d'un client est rangé par le numéro de commande écrit dans le sujet ou le texte, ou dans sa seule commande en cours. Un courriel n'est jamais rangé deux fois (empreinte du `Message-ID`). Client IMAP écrit sans l'extension `imap` (retirée de PHP 8.4).
+  - Virements Interac (`automatismes.interac_auto`) : enregistrés tout seuls (journal par `systeme`, reçu `paiement` au client) seulement si l'avis vient de `interac.ca` avec une signature DKIM valide, que l'argent est déposé, qu'une seule commande correspond (numéro de commande, sinon numéro de téléphone du client dans le message du virement, sinon nom de l'expéditeur et montant exact du reste à payer) et que le montant ne dépasse pas le reste à payer. Un même numéro de référence Interac n'est jamais enregistré deux fois. Sinon : `equipe_interac` et journal `interac.a_confirmer`.
+  - Tâche automatique `librairie-taches.php` : à lancer toutes les 5 minutes (relève de la boîte, file de courriels) ; les tâches de l'heure (rappels, derniers avis, annulations, livres attendus, purges) passent une fois par heure au plus ; résumé du matin et bilan du mois une fois chacun. Options : `--resume`, `--bilan` (ou `--bilan=AAAA-MM`), `--horaire`. Un verrou MariaDB (`GET_LOCK`) empêche deux passages en même temps.
+  - Journal : nouvelles actions `commande.dernier_avis`, `interac.a_confirmer`, `bilan.envoyer` ; `commande.message` porte `par_courriel: true` quand le message est arrivé par courriel ; pour les actions de `systeme`, `utilisateur` vaut « Automatique ».

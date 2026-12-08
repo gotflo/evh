@@ -18,7 +18,8 @@ use Evh\MailMessage;
  *
  * Blocs : ['texte', s], ['reference', libellé, valeur], ['livres', lignes, totaux],
  * ['encadre', titre, list<s>], ['bouton', url, libellé], ['citation', s],
- * ['petit', s], ['signature'].
+ * ['petit', s], ['signature'], ['bouton2', url, libellé] (bouton secondaire),
+ * ['liste', titre, list<array{0: texte, 1: ?url}>].
  */
 final class Gabarits
 {
@@ -37,6 +38,9 @@ final class Gabarits
 
     private const FISCAL = "Reçu de vente. Ce document n'est pas un reçu pour fins d'impôt.";
 
+    /** Commande du courriel en cours de rendu : identifiant signé et adresse de réponse. */
+    private ?int $commandeEnCours = null;
+
     public function __construct(private readonly Contexte $ctx)
     {
     }
@@ -54,13 +58,33 @@ final class Gabarits
         if ($courriel['type'] === 'alerte_dispo') {
             return $this->alerteDispo($destinataire, (int) $courriel['alerte_id']);
         }
+        if (in_array($courriel['type'], GabaritsEquipe::TYPES, true)) {
+            // Identifiant non signé : la réponse d'un membre ne part jamais au client.
+            return $this->ctx->service(GabaritsEquipe::class)->rendre(
+                (string) $courriel['type'],
+                $destinataire,
+                $p,
+                $courriel['commande_id'] === null ? null : (int) $courriel['commande_id']
+            );
+        }
 
         $commande = $courriel['commande_id'] === null ? null : $this->ctx->commandes()->charger((int) $courriel['commande_id']);
         if ($commande === null) {
             return null;
         }
 
-        return match ($courriel['type']) {
+        $this->commandeEnCours = (int) $commande['id'];
+        try {
+            return $this->rendreCommande((string) $courriel['type'], $destinataire, $commande, $p);
+        } finally {
+            $this->commandeEnCours = null;
+        }
+    }
+
+    /** @param array<string, mixed> $commande @param array<string, mixed> $p */
+    private function rendreCommande(string $type, string $destinataire, array $commande, array $p): ?MailMessage
+    {
+        return match ($type) {
             'confirmation' => $this->confirmation($destinataire, $commande),
             'equipe_nouvelle' => $this->equipeNouvelle($destinataire, $commande),
             'prete' => $this->prete($destinataire, $commande, (bool) ($p['partielle'] ?? false)),
@@ -71,7 +95,8 @@ final class Gabarits
             'equipe_message' => $this->messageClient($destinataire, $commande, (int) ($p['message_id'] ?? 0)),
             'equipe_annulee' => $this->equipeAnnulee($destinataire, $commande),
             'rappel_retrait' => $this->rappelRetrait($destinataire, $commande),
-            default => throw new \RuntimeException('Type de courriel inconnu : ' . $courriel['type']),
+            'dernier_avis' => $this->dernierAvis($destinataire, $commande, (string) ($p['limite'] ?? '')),
+            default => throw new \RuntimeException('Type de courriel inconnu : ' . $type),
         };
     }
 
@@ -95,9 +120,13 @@ final class Gabarits
     {
         $lignes = $this->ctx->commandes()->lignes((int) $c['id']);
         $attendus = array_values(array_filter($lignes, static fn (array $l) => Commandes::enAttente($l) > 0));
+        // Tous les livres étaient là : la commande est prête dès sa réception.
+        $prete = $c['statut'] === Commandes::PRETE;
         $blocs = [
             ['texte', $this->bonjour($c)],
-            ['texte', 'Merci pour votre réservation. Nous l\'avons bien reçue et nous la préparons avec soin.'],
+            ['texte', $prete
+                ? 'Merci pour votre réservation. Bonne nouvelle : tous vos livres sont en stock, ils vous sont réservés dès maintenant.'
+                : 'Merci pour votre réservation. Nous l\'avons bien reçue et nous la préparons avec soin.'],
             ['reference', 'Votre numéro de commande', $c['reference']],
             ['livres', $this->lignesLivres($lignes, static fn (array $l) => (int) $l['quantite']), $this->totaux($c)],
         ];
@@ -109,15 +138,21 @@ final class Gabarits
                     : 'Il vous est réservé. Nous vous écrirons dès qu\'il sera là.',
             ]];
         }
-        $blocs[] = ['encadre', 'Retrait', [...$this->retrait($c), 'Nous vous écrivons quand votre commande est prête : attendez ce courriel avant de vous déplacer.']];
+        $blocs[] = ['encadre', 'Retrait', [...$this->retrait($c), $prete
+            ? 'Votre commande est prête : vous pouvez venir la chercher dès maintenant.'
+            : 'Nous vous écrivons quand votre commande est prête : attendez ce courriel avant de vous déplacer.']];
         $blocs[] = ['encadre', 'Paiement', $this->consignesPaiement($c)];
         $blocs[] = ['bouton', $this->lienSuivi($c), 'Suivre ma commande'];
         $blocs[] = ['texte', 'Sur cette page, vous voyez où en est votre commande et vous pouvez nous écrire'
-            . ($this->ctx->reglages()->valeur('annulation_client') ? ', ou l\'annuler tant qu\'elle n\'est pas prête.' : '.')];
+            . ($this->ctx->reglages()->valeur('annulation_client')
+                ? ($prete ? ', ou l\'annuler si vous changez d\'avis avant de venir la chercher.' : ', ou l\'annuler tant qu\'elle n\'est pas prête.')
+                : '.')];
         $blocs[] = ['petit', $this->question()];
         $blocs[] = ['signature'];
 
-        return $this->message($a, 'Votre commande ' . $c['reference'] . ' est bien reçue', 'Commande bien reçue', $blocs);
+        return $prete
+            ? $this->message($a, 'Votre commande ' . $c['reference'] . ' est reçue et prête', 'Commande reçue et prête', $blocs)
+            : $this->message($a, 'Votre commande ' . $c['reference'] . ' est bien reçue', 'Commande bien reçue', $blocs);
     }
 
     private function prete(string $a, array $c, bool $partielle): MailMessage
@@ -157,10 +192,15 @@ final class Gabarits
         $remis = array_filter($lignes, static fn (array $l) => (int) $l['quantite_remise'] > 0);
         $blocs = [
             ['texte', $this->bonjour($c)],
-            ['texte', $par === 'client'
-                ? 'Comme vous nous l\'avez demandé, votre commande ' . $c['reference'] . ' est annulée.'
-                : 'Votre commande ' . $c['reference'] . ' a été annulée par l\'équipe de la librairie.'],
+            ['texte', match ($par) {
+                'client' => 'Comme vous nous l\'avez demandé, votre commande ' . $c['reference'] . ' est annulée.',
+                'systeme' => 'Votre commande ' . $c['reference'] . ' vous attendait depuis le ' . self::date((string) ($c['prete_le'] ?? $c['cree_le'])) . '. Comme annoncé dans notre dernier courriel, nous l\'avons annulée et les livres sont de nouveau en vente.',
+                default => 'Votre commande ' . $c['reference'] . ' a été annulée par l\'équipe de la librairie.',
+            }],
         ];
+        if ($par === 'systeme') {
+            $blocs[] = ['texte', 'Vous pouvez repasser commande quand vous voulez, ce sera avec plaisir.'];
+        }
         if ($remis !== []) {
             $blocs[] = ['texte', 'Les livres qui vous ont déjà été remis restent les vôtres.'];
         }
@@ -253,7 +293,9 @@ final class Gabarits
             ['texte', $this->bonjour($c)],
             ['texte', 'L\'équipe de la librairie vous a écrit au sujet de votre commande ' . $c['reference'] . ' :'],
             ['citation', $texte],
-            ['texte', 'Pour répondre, utilisez le fil de messages de votre commande : la réponse arrive directement à l\'équipe.'],
+            ['texte', $this->boite()->active()
+                ? 'Pour répondre, répondez simplement à ce courriel : votre réponse arrive directement dans le fil de votre commande.'
+                : 'Pour répondre, utilisez le fil de messages de votre commande : la réponse arrive directement à l\'équipe.'],
             ['bouton', $this->lienSuivi($c), 'Lire et répondre'],
             ['signature'],
         ];
@@ -277,6 +319,26 @@ final class Gabarits
         ];
 
         return $this->message($a, 'Vos livres vous attendent (' . $c['reference'] . ')', 'Vos livres vous attendent', $blocs);
+    }
+
+    /** Commande prête oubliée : dernier avis avant l'annulation automatique. */
+    private function dernierAvis(string $a, array $c, string $limite): ?MailMessage
+    {
+        if ($c['statut'] !== Commandes::PRETE || !Horloge::dateValide($limite)) {
+            return null;
+        }
+        $blocs = [
+            ['texte', $this->bonjour($c)],
+            ['texte', 'Votre commande ' . $c['reference'] . ' vous attend depuis le ' . self::date((string) $c['prete_le']) . '. Nous gardons vos livres de côté encore quelques jours, jusqu\'au ' . self::date($limite) . '.'],
+            ['texte', 'Sans nouvelles de vous d\'ici là, nous annulerons la commande et remettrons les livres en vente pour d\'autres lecteurs.'],
+            ['encadre', 'Où la récupérer', $this->retrait($c)],
+            ['texte', $this->phrasePaiement($c)],
+            ['texte', 'Vous ne pouvez pas venir d\'ici là, ou vous voulez la garder plus longtemps ? Répondez simplement à ce courriel : nous trouverons une solution ensemble.'],
+            ['bouton', $this->lienSuivi($c), 'Voir ma commande'],
+            ['signature'],
+        ];
+
+        return $this->message($a, 'Vos livres vous attendent encore jusqu\'au ' . self::date($limite) . ' (' . $c['reference'] . ')', 'Dernier rappel', $blocs);
     }
 
     private function alerteDispo(string $a, int $alerteId): ?MailMessage
@@ -350,7 +412,8 @@ final class Gabarits
             $blocs[] = ['livres', $this->lignesLivres($lignes, static fn (array $l) => (int) $l['quantite_annulee']), []];
         }
         $blocs[] = ['texte', 'Si vous aviez déjà mis ces livres de côté, remettez-les simplement avec les autres.'];
-        $blocs[] = ['bouton', $this->ctx->liens()->gestion('commandes?commande=' . (int) $c['id']), 'Ouvrir la commande'];
+        $blocs[] = ['bouton', $this->lienGestion($c), 'Ouvrir la commande'];
+        array_push($blocs, ...$this->contactClient($c));
 
         return $this->message(
             $a,
@@ -358,7 +421,7 @@ final class Gabarits
             'Commande annulée',
             $blocs,
             [],
-            $c['client_courriel'] ?: null
+            $this->repondreEquipe($c)
         );
     }
 
@@ -392,7 +455,17 @@ final class Gabarits
             $blocs[] = ['texte', 'Note du client :'];
             $blocs[] = ['citation', (string) $c['note_client']];
         }
-        $blocs[] = ['bouton', $this->ctx->liens()->gestion('commandes?commande=' . (int) $c['id']), 'Ouvrir la commande'];
+        if ($c['statut'] === Commandes::PRETE) {
+            $blocs[] = ['texte', 'Tous les livres sont en stock : la commande est marquée prête et le client le sait déjà. Il reste à mettre ses livres de côté avant le retrait.'];
+        }
+        $blocs[] = ['bouton', $this->lienGestion($c), 'Ouvrir la commande'];
+        if ($c['statut'] === Commandes::RECUE) {
+            $blocs[] = ['bouton2', $this->lienGestion($c, 'preparer'), 'Marquer prête'];
+        }
+        if ($c['paiement_prevu'] === 'interac' && $c['statut_paiement'] !== 'payee' && $c['statut'] !== Commandes::ANNULEE) {
+            $blocs[] = ['bouton2', $this->lienGestion($c, 'encaisser'), 'Enregistrer le virement reçu'];
+        }
+        array_push($blocs, ...$this->contactClient($c));
 
         return $this->message(
             $a,
@@ -400,7 +473,7 @@ final class Gabarits
             'Nouvelle commande',
             $blocs,
             [],
-            $c['client_courriel'] ?: null
+            $this->repondreEquipe($c)
         );
     }
 
@@ -414,11 +487,14 @@ final class Gabarits
         $blocs = [
             ['texte', $nom . ' a écrit au sujet de la commande ' . $c['reference'] . ' :'],
             ['citation', $texte],
-            ['texte', 'Répondez depuis la gestion : la réponse reste dans le fil de la commande et le client la voit dans son suivi.'],
-            ['bouton', $this->ctx->liens()->gestion('commandes?commande=' . (int) $c['id']), 'Ouvrir la commande'],
+            ['texte', $this->boite()->active()
+                ? 'Pour lui répondre, répondez simplement à ce courriel : votre réponse est ajoutée au fil de la commande et lui est envoyée.'
+                : 'Répondez depuis la gestion : la réponse reste dans le fil de la commande et le client la voit dans son suivi.'],
+            ['bouton', $this->lienGestion($c, 'repondre'), 'Répondre dans la gestion'],
+            ...$this->contactClient($c),
         ];
 
-        return $this->message($a, 'Message de ' . $nom . ' (' . $c['reference'] . ')', 'Nouveau message', $blocs);
+        return $this->message($a, 'Message de ' . $nom . ' (' . $c['reference'] . ')', 'Nouveau message', $blocs, [], $this->repondreEquipe($c));
     }
 
     private function codeClient(string $a, string $code): MailMessage
@@ -577,11 +653,60 @@ final class Gabarits
         return self::liste($titres, 'et');
     }
 
-    /** « À son image pour dominer (Boost, tome 4) » : deux tomes peuvent porter le même titre. */
-
     private function lienSuivi(array $c): string
     {
         return $this->ctx->liens()->suivi((string) $c['reference'], $this->ctx->commandes()->creerJetonSuivi((int) $c['id']));
+    }
+
+    /** Lien vers la commande dans la gestion, avec une action à ouvrir (preparer, encaisser, repondre). */
+    private function lienGestion(array $c, ?string $action = null): string
+    {
+        return $this->ctx->liens()->gestion('commandes?commande=' . (int) $c['id'] . ($action !== null ? '&action=' . $action : ''));
+    }
+
+    /** Bouton « Appeler » (lien tel:) quand le client a laissé un numéro. @return list<array<int, string>> */
+    private function contactClient(array $c): array
+    {
+        $lien = self::lienTelephone((string) ($c['client_telephone'] ?? ''));
+        if ($lien === null) {
+            return [];
+        }
+
+        return [['bouton2', $lien, 'Appeler ' . (($c['client_prenom'] ?? '') !== '' ? $c['client_prenom'] : 'le client') . ' au ' . $c['client_telephone']]];
+    }
+
+    /** « tel:+14383503229 », ou null si le numéro n'en est pas un. */
+    public static function lienTelephone(string $telephone): ?string
+    {
+        $chiffres = preg_replace('/\D+/', '', $telephone) ?? '';
+        if (strlen($chiffres) === 10) {
+            return 'tel:+1' . $chiffres;
+        }
+        if (strlen($chiffres) === 11 && $chiffres[0] === '1') {
+            return 'tel:+' . $chiffres;
+        }
+
+        if (strlen($chiffres) >= 11 && strlen($chiffres) <= 15) {
+            return 'tel:+' . $chiffres;
+        }
+
+        // Numéro local sans indicatif (7 chiffres) : composé tel quel.
+        return strlen($chiffres) === 7 ? 'tel:' . $chiffres : null;
+    }
+
+    /**
+     * Réponse d'un membre à un courriel de l'équipe : vers la boîte de la
+     * librairie, qui l'envoie au client et la garde dans le fil ; sans boîte,
+     * directement au client.
+     */
+    private function repondreEquipe(array $c): ?string
+    {
+        return $this->boite()->active() ? $this->boite()->adresse() : (($c['client_courriel'] ?? '') ?: null);
+    }
+
+    private function boite(): Boite
+    {
+        return $this->ctx->service(Boite::class);
     }
 
     /** @param list<string> $elements */
@@ -617,17 +742,36 @@ final class Gabarits
      */
     private function message(string $a, string $sujet, string $titre, array $blocs, array $entetes = [], ?string $repondreA = null): MailMessage
     {
+        return $this->composer($a, $sujet, $titre, $blocs, $entetes, $repondreA);
+    }
+
+    /**
+     * Courriel complet. Lié à une commande, il porte un identifiant signé et,
+     * si la boîte de la librairie est relevée, la réponse y arrive pour être
+     * rangée dans le fil de la commande.
+     *
+     * @param list<array<int, mixed>> $blocs
+     * @param array<string, string> $entetes
+     * @param list<array{content: string, name: string, type?: string}> $pieces
+     */
+    public function composer(string $a, string $sujet, string $titre, array $blocs, array $entetes = [], ?string $repondreA = null, array $pieces = []): MailMessage
+    {
         [$de, $nomExpediteur] = $this->ctx->courriels()->expediteur();
+        $boite = $this->boite();
+        $repondreA ??= $this->commandeEnCours !== null && $boite->active() ? $boite->adresse() : $this->ctx->reglages()->adresseReponse();
 
         return new MailMessage(
             to: [$a],
             subject: $sujet,
             html: $this->html($titre, $blocs),
             text: $this->texte($titre, $blocs),
-            replyTo: $repondreA ?? $this->ctx->reglages()->adresseReponse(),
+            replyTo: $repondreA,
+            attachments: $pieces,
             from: $de,
             fromName: $nomExpediteur,
-            headers: $entetes,
+            // Pas de réponse automatique (absence...) à un courriel de la librairie.
+            headers: ['Auto-Submitted' => 'auto-generated'] + $entetes,
+            messageId: $boite->messageId($this->commandeEnCours),
         );
     }
 
@@ -646,6 +790,10 @@ final class Gabarits
                     . implode('', array_map(static fn (string $l) => '<p style="margin:0 0 6px;font-size:15px;line-height:1.55;color:#33413e;">' . self::e($l) . '</p>', $bloc[2]))
                     . '</td></tr></table>',
                 'bouton' => '<p style="margin:8px 0 22px;"><a href="' . self::e($bloc[1]) . '" style="display:inline-block;background:#0d5f57;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:12px 22px;border-radius:999px;">' . self::e($bloc[2]) . '</a></p>',
+                'bouton2' => '<p style="margin:-10px 0 18px;"><a href="' . self::e($bloc[1]) . '" style="display:inline-block;background:#ffffff;color:#0d5f57;text-decoration:none;font-weight:bold;font-size:14px;padding:10px 18px;border-radius:999px;border:2px solid #0d5f57;">' . self::e($bloc[2]) . '</a></p>',
+                'liste' => '<p style="margin:18px 0 8px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#a5561b;font-weight:bold;">' . self::e($bloc[1]) . '</p>'
+                    . '<ul style="margin:0 0 16px;padding-left:20px;">' . implode('', array_map(static fn (array $l) => '<li style="margin:0 0 8px;font-size:15px;line-height:1.5;color:#33413e;">'
+                        . ($l[1] ?? null ? '<a href="' . self::e((string) $l[1]) . '" style="color:#0d5f57;">' . self::e($l[0]) . '</a>' : self::e($l[0])) . '</li>', $bloc[2])) . '</ul>',
                 'citation' => '<p style="margin:0 0 18px;padding:12px 16px;border-left:3px solid #f0c419;background:#f7f5f0;font-size:15px;line-height:1.6;color:#1c2b29;white-space:pre-line;">' . self::e($bloc[1]) . '</p>',
                 'petit' => '<p style="margin:0 0 14px;font-size:13px;line-height:1.5;color:#6b7774;">' . self::e($bloc[1]) . '</p>',
                 'signature' => '<p style="margin:22px 0 0;font-size:15px;line-height:1.6;color:#33413e;">Que Dieu vous bénisse,<br><strong>L\'équipe de la librairie</strong></p>',
@@ -707,7 +855,8 @@ final class Gabarits
                     . (str_ends_with($l[0], ')') ? ', ' . $l[1] : ' (' . $l[1] . ')') . ' : ' . $l[2] . "\n", $bloc[1]))
                     . implode('', array_map(static fn (array $t) => $t[0] . ' : ' . $t[1] . "\n", $bloc[2])) . "\n",
                 'encadre' => mb_strtoupper($bloc[1]) . "\n" . implode("\n", $bloc[2]) . "\n\n",
-                'bouton' => $bloc[2] . ' : ' . $bloc[1] . "\n\n",
+                'bouton', 'bouton2' => $bloc[2] . ' : ' . $bloc[1] . "\n\n",
+                'liste' => mb_strtoupper($bloc[1]) . "\n" . implode('', array_map(static fn (array $l) => '- ' . $l[0] . (($l[1] ?? null) ? ' : ' . $l[1] : '') . "\n", $bloc[2])) . "\n",
                 'citation' => '> ' . str_replace("\n", "\n> ", $bloc[1]) . "\n\n",
                 'signature' => "Que Dieu vous bénisse,\nL'équipe de la librairie\n\n",
                 default => '',

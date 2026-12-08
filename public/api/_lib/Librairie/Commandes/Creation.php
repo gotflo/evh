@@ -325,11 +325,19 @@ final class Creation
             }
         }
 
+        // Tous les livres sont là : la commande est prête tout de suite
+        // (réglage « prête toute seule »). La confirmation le dit au client,
+        // sans deuxième courriel.
+        $prete = !$attente && $reglages->automatisme('prete_auto');
+        if ($prete) {
+            $base->executer('UPDATE lib_commandes SET marquee_prete = 1, prete_le = ?, statut = ? WHERE id = ?', [$maintenant, Commandes::PRETE, $id]);
+        }
+
         $courriels = $this->ctx->courriels();
         if ($notifier && $donnees['courriel'] !== null) {
             $courriels->mettreEnFile('confirmation', $donnees['courriel'], ['commande_id' => $id]);
         }
-        foreach ($reglages->valeur('notifications_equipe') as $adresse) {
+        foreach ($reglages->destinatairesEquipe() as $adresse) {
             $courriels->mettreEnFile('equipe_nouvelle', $adresse, ['commande_id' => $id]);
         }
 
@@ -341,6 +349,9 @@ final class Creation
             $id,
             ['canal' => $canal, 'total_cents' => $sousTotal, 'en_attente' => $attente]
         );
+        if ($prete) {
+            $this->ctx->journal()->noter(Journal::SYSTEME, null, 'commande.preparer', 'commande', $id, ['partielle' => false, 'automatique' => true]);
+        }
         $this->ctx->signaler('commandes', 'stock');
 
         return $id;

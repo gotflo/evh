@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Evh\Librairie\Gestion;
 
+use Evh\Librairie\Courriels\Boite;
 use Evh\Librairie\Socle\Controleur;
 
 /**
@@ -22,10 +23,13 @@ final class ReglagesControleur extends Controleur
         ];
     }
 
-    /** GET reglages (réglages complets, sans taxe réglable). */
+    /**
+     * GET reglages (réglages complets, sans taxe réglable), avec les membres
+     * actifs à choisir pour les courriels et l'état de la boîte de réception.
+     */
     public function tous(): array
     {
-        return ['reglages' => $this->ctx->reglages()->tous()];
+        return $this->reponse();
     }
 
     /** POST reglages/enregistrer (partiel accepté ; un champ « taxes » est ignoré). */
@@ -35,6 +39,20 @@ final class ReglagesControleur extends Controleur
         unset($partiel['taxes']);
         $utilisateurId = (int) $this->utilisateurId();
 
-        return ['reglages' => $this->ctx->reglages()->enregistrer($partiel, $utilisateurId)];
+        $this->ctx->reglages()->enregistrer($partiel, $utilisateurId);
+
+        return $this->reponse();
+    }
+
+    /** @return array<string, mixed> */
+    private function reponse(): array
+    {
+        $reglages = $this->ctx->reglages();
+
+        return [
+            'reglages' => $reglages->tous(),
+            'membres' => $reglages->membresActifs(),
+            'boite' => $this->ctx->service(Boite::class)->etat(),
+        ];
     }
 }

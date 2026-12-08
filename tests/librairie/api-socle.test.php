@@ -220,7 +220,8 @@ function jetonDuSuivi(?array $json): ?string
 
 function lancerTaches(): string
 {
-    return (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/../../public/api/_lib/cli/librairie-taches.php') . ' 2>&1');
+    // --horaire : les tâches de l'heure à chaque appel (sinon une fois par heure au plus).
+    return (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/../../public/api/_lib/cli/librairie-taches.php') . ' --horaire 2>&1');
 }
 
 function oublierTentatives(): void
@@ -560,10 +561,12 @@ $paul = adresse('paul');
 $jeanne = adresse('jeanne');
 $r1 = $visiteur->post($public('commande'), corpsCommande($paul, [['livre_id' => $enStock, 'quantite' => 3]]));
 $r2 = $visiteur->post($public('commande'), corpsCommande($jeanne, [['livre_id' => $enStock, 'quantite' => 1]]));
-verifier(($r1['json']['commande']['statut'] ?? '') === 'recue' && ($r2['json']['commande']['statut'] ?? '') === 'en_attente_stock', 'les 3 exemplaires vont à la première commande, la seconde attend');
+// Préparation automatique (réglage par défaut) : une commande servie en entier est prête tout de suite.
+verifier(($r1['json']['commande']['statut'] ?? '') === 'prete' && ($r2['json']['commande']['statut'] ?? '') === 'en_attente_stock', 'les 3 exemplaires vont à la première commande (prête tout de suite), la seconde attend');
+verifier(($r1['json']['commande']['annulable'] ?? null) === true, 'prête toute seule : le client peut encore l\'annuler lui-même');
 $visiteur->post($public('suivi/annuler'), ['reference' => $r1['json']['reference'] ?? '', 'jeton' => jetonDuSuivi($r1['json'])]);
 $attente = $base->ligne('SELECT c.statut, l.quantite_allouee FROM lib_commandes c JOIN lib_commande_lignes l ON l.commande_id = c.id WHERE c.reference = ?', [$r2['json']['reference'] ?? '']);
-verifier(($attente['statut'] ?? '') === 'recue' && (int) ($attente['quantite_allouee'] ?? 0) === 1, 'après l\'annulation, la commande en attente est servie');
+verifier(($attente['statut'] ?? '') === 'prete' && (int) ($attente['quantite_allouee'] ?? 0) === 1, 'après l\'annulation, la commande en attente est servie (et prête)');
 $referenceJeanne = (string) ($r2['json']['reference'] ?? '');
 
 /* ------------------------------------------------------------------ 7. « Mes commandes » */

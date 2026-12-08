@@ -56,7 +56,17 @@ final class Mailer
                 $mail->addReplyTo($message->replyTo);
             }
             foreach ($message->attachments as $file) {
-                $mail->addAttachment($file['path'], $file['name']);
+                if (isset($file['content'])) {
+                    $mail->addStringAttachment($file['content'], $file['name'], PHPMailer::ENCODING_BASE64, $file['type'] ?? '');
+                } else {
+                    $mail->addAttachment($file['path'], $file['name']);
+                }
+            }
+            if ($message->messageId !== null) {
+                if (!preg_match('/^<[^<>\s@]+@[^<>\s@]+>$/', $message->messageId)) {
+                    throw new \RuntimeException('Identifiant de message invalide');
+                }
+                $mail->MessageID = $message->messageId;
             }
 
             $mail->isHTML(true);

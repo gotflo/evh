@@ -322,7 +322,9 @@ export function monter(conteneur) {
   }
 
   function resultat(reponse, exemplaires) {
-    const completees = reponse.commandes_completees || [];
+    // Complètes : marquées prêtes toutes seules (client déjà prévenu) ou à préparer.
+    const pretes = reponse.commandes_pretes || [];
+    const completees = (reponse.commandes_completees || []).filter((r) => !pretes.includes(r));
     const modale = ouvrirModale({
       titre: 'Réception enregistrée',
       taille: 'petite',
@@ -330,6 +332,9 @@ export function monter(conteneur) {
       fermable: true,
       corps: [
         h('p', { class: 'g-modale-texte' }, `${pluriel(exemplaires, 'exemplaire ajouté', 'exemplaires ajoutés')} au stock.`),
+        pretes.length
+          ? bandeau([`${pluriel(pretes.length, 'commande est', 'commandes sont')} maintenant complète${pretes.length > 1 ? 's' : ''} et marquée${pretes.length > 1 ? 's' : ''} prête${pretes.length > 1 ? 's' : ''} : `, pretes.join(', '), '. Le client est prévenu, il reste à mettre ses livres de côté.'], { type: 'succes' })
+          : null,
         completees.length
           ? bandeau([`${pluriel(completees.length, 'commande est', 'commandes sont')} maintenant complète${completees.length > 1 ? 's' : ''} et à préparer : `, completees.join(', '), '.'], { type: 'succes' })
           : null,
@@ -338,7 +343,7 @@ export function monter(conteneur) {
           : null,
       ],
       pied: [
-        completees.length ? lienBouton('Commandes à préparer', '#/commandes?statut=recue', { attrs: { onClick: () => modale.fermer() } }) : null,
+        completees.length || pretes.length ? lienBouton(completees.length ? 'Commandes à préparer' : 'Commandes prêtes', completees.length ? '#/commandes?statut=recue' : '#/commandes?statut=prete', { attrs: { onClick: () => modale.fermer() } }) : null,
         bouton('Nouvelle réception', { onClick: () => { modale.fermer(); naviguer('/stock/reception', { n: Date.now() }, { remplacer: true }); } }),
         bouton('Retour au stock', { type: 'primaire', onClick: () => { modale.fermer(); naviguer('/stock'); } }),
       ],

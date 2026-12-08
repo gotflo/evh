@@ -8,6 +8,7 @@ use Evh\Librairie\Reglages\Reglages;
 use Evh\Librairie\Socle\Base;
 use Evh\Librairie\Socle\Contexte;
 use Evh\Librairie\Socle\Horloge;
+use Evh\Librairie\Socle\Journal;
 use Evh\Librairie\Socle\Securite;
 
 /**
@@ -272,6 +273,37 @@ final class Commandes
         return $this->charger($id) ?? throw new \RuntimeException('Commande introuvable : ' . $id);
     }
 
+    /**
+     * Commande devenue complète (stock arrivé, livres libérés) : marquée
+     * prête toute seule si le réglage « prête toute seule » est actif, et le
+     * client reçoit « commande prête ». À appeler dans la transaction qui
+     * tient la commande.
+     *
+     * @return bool true si la commande vient d'être marquée prête
+     */
+    public function marquerPreteAuto(int $id): bool
+    {
+        if (!$this->ctx->reglages()->automatisme('prete_auto')) {
+            return false;
+        }
+        $commande = $this->charger($id, true);
+        if ($commande === null || $commande['statut'] !== self::RECUE) {
+            return false;
+        }
+        $this->ctx->base()->executer('UPDATE lib_commandes SET marquee_prete = 1, prete_le = ? WHERE id = ?', [Horloge::maintenant(), $id]);
+        $commande = $this->recalculer($id);
+        if ($commande['statut'] !== self::PRETE) {
+            return false;
+        }
+        $this->ctx->journal()->noter(Journal::SYSTEME, null, 'commande.preparer', 'commande', $id, ['partielle' => false, 'automatique' => true]);
+        if ($commande['client_courriel'] !== null) {
+            $this->ctx->courriels()->mettreEnFile('prete', (string) $commande['client_courriel'], ['commande_id' => $id], ['partielle' => false]);
+        }
+        $this->ctx->signaler('commandes');
+
+        return true;
+    }
+
     /** Change seulement la version (message ajouté, note...). */
     public function toucher(int $id): void
     {
@@ -307,10 +339,21 @@ final class Commandes
         );
     }
 
-    /** Le client peut-il annuler lui-même (PLAN 5.4) ? */
+    /**
+     * Le client peut-il annuler lui-même (PLAN 5.4) ? Tant que rien n'est
+     * payé ni remis et que l'équipe ne l'a pas préparée : une commande
+     * devenue prête toute seule (tous les livres étaient là) reste annulable.
+     */
     public function annulableParClient(array $commande, array $lignes): bool
     {
-        if (!in_array($commande['statut'], [self::RECUE, self::EN_ATTENTE], true) || (int) $commande['paye_cents'] > 0) {
+        if ((int) $commande['paye_cents'] > 0) {
+            return false;
+        }
+        if ($commande['statut'] === self::PRETE) {
+            if (!$this->preteAutomatiquement((int) $commande['id'])) {
+                return false;
+            }
+        } elseif (!in_array($commande['statut'], [self::RECUE, self::EN_ATTENTE], true)) {
             return false;
         }
         if (!$this->ctx->reglages()->valeur('annulation_client')) {
@@ -323,6 +366,15 @@ final class Commandes
         }
 
         return true;
+    }
+
+    /** Dernière préparation faite par la librairie toute seule (et non par l'équipe) ? */
+    private function preteAutomatiquement(int $id): bool
+    {
+        return $this->ctx->base()->valeur(
+            "SELECT acteur FROM lib_journal WHERE entite = 'commande' AND entite_id = ? AND action = 'commande.preparer' ORDER BY id DESC LIMIT 1",
+            [$id]
+        ) === Journal::SYSTEME;
     }
 
     /** Objet CommandeClient (API 2). @return array<string, mixed> */

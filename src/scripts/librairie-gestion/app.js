@@ -171,7 +171,9 @@ function afficher() {
     if (instance?.surParams) instance.surParams(vueParams);
     else monterVue(chemin, vueParams);
   }
-  tiroirCommande.synchroniser(params.commande ? Number(params.commande) : null);
+  tiroirCommande.synchroniser(params.commande ? Number(params.commande) : null, params.action ? {
+    action: params.action, montant: params.montant, mode: params.mode, reference: params.reference,
+  } : null);
   tiroirClient.synchroniser(params.client ? Number(params.client) : null);
 }
 

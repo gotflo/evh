@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Evh\Librairie\Gestion;
 
 use Evh\Librairie\Commandes\Paiements;
+use Evh\Librairie\Courriels\Gabarits;
 use Evh\Librairie\Socle\Base;
 use Evh\Librairie\Socle\Contexte;
 use Evh\Librairie\Socle\Horloge;
@@ -96,6 +97,7 @@ final class TexteJournal
 
         return match ($ligne['acteur']) {
             'client' => 'Client',
+            'systeme' => 'Automatique',
             default => null,
         };
     }
@@ -114,11 +116,12 @@ final class TexteJournal
                 'comptoir' => ' au comptoir',
                 default => ' en ligne',
             },
-            'commande.preparer' => !empty($d['partielle']) ? 'Partie disponible de la commande ' . $commande . ' marquée prête' : 'Commande ' . $commande . ' marquée prête',
+            'commande.preparer' => !empty($d['partielle']) ? 'Partie disponible de la commande ' . $commande . ' marquée prête' : 'Commande ' . $commande . ' marquée prête' . (!empty($d['automatique']) ? ' toute seule (tous les livres sont là)' : ''),
+            'commande.dernier_avis' => 'Dernier avis envoyé pour la commande ' . $commande . ' (annulation prévue le ' . (isset($d['limite']) && is_string($d['limite']) ? Gabarits::date($d['limite']) : 'jour indiqué') . ')',
             'commande.remettre' => 'Commande ' . $commande . ' remise' . (isset($d['quantite']) ? ' (' . self::exemplaires((int) $d['quantite']) . ')' : ''),
             'commande.retour' => 'Retour sur la commande ' . $commande . (isset($d['quantite']) ? ' (' . self::exemplaires((int) $d['quantite']) . ')' : ''),
             'commande.annuler' => 'Commande ' . $commande . ' annulée' . (!empty($d['rembourse_cents']) && is_int($d['rembourse_cents']) ? ', remboursement de ' . Paiements::dollars($d['rembourse_cents']) : ''),
-            'commande.message' => 'Message sur la commande ' . $commande,
+            'commande.message' => 'Message sur la commande ' . $commande . (!empty($d['par_courriel']) ? ' (réponse par courriel)' : ''),
             'commande.note' => 'Note interne de la commande ' . $commande . ' modifiée',
             'commande.courriel' => 'Courriel « ' . (($d['type'] ?? '') === 'prete' ? 'commande prête' : 'confirmation') . ' » renvoyé pour la commande ' . $commande,
             'commande.attribution' => 'Stock attribué à la commande ' . $commande . ' (' . $livreDetail . ')',
@@ -126,6 +129,8 @@ final class TexteJournal
             'paiement.enregistrer' => (($d['type'] ?? '') === 'remboursement' ? 'Remboursement' : 'Encaissement')
                 . ($montant !== null ? ' de ' . $montant : '') . (isset($d['mode']) ? ' (' . (self::MODES[$d['mode']] ?? $d['mode']) . ')' : '') . ' sur la commande ' . $commande,
             'paiement.annuler' => 'Paiement annulé sur la commande ' . $commande,
+            'interac.a_confirmer' => 'Virement Interac' . ($montant !== null ? ' de ' . $montant : '') . ' à confirmer' . ($id !== null ? ' pour la commande ' . $commande : ''),
+            'bilan.envoyer' => 'Bilan du mois envoyé' . (isset($d['mois']) && is_string($d['mois']) ? ' (' . $d['mois'] . ')' : ''),
             'stock.reception' => 'Réception de livres enregistrée' . (isset($d['lignes']) ? ' (' . (int) $d['lignes'] . ' titre' . ((int) $d['lignes'] > 1 ? 's' : '') . ')' : ''),
             'stock.ajuster' => 'Stock de « ' . $livre . ' » ajusté (' . (self::MOUVEMENTS[$d['type'] ?? ''] ?? 'correction') . ', ' . self::signe((int) ($d['quantite'] ?? 0)) . ')',
             'stock.inventaire' => 'Inventaire enregistré' . (isset($d['ecarts']) ? ' (' . (int) $d['ecarts'] . ' écart' . ((int) $d['ecarts'] > 1 ? 's' : '') . ')' : ''),

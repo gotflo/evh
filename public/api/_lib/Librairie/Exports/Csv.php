@@ -41,16 +41,7 @@ final class Csv
      */
     public function exporter(string $type, string $du, string $au, int $utilisateurId, bool $coordonnees = false): Reponse
     {
-        $this->coordonnees = $coordonnees;
-        [$entetes, $lignes] = match ($type) {
-            'ventes' => $this->ventes($du, $au),
-            'lignes' => $this->lignes($du, $au),
-            'paiements' => $this->paiements($du, $au),
-            'depenses' => $this->depenses($du, $au),
-            'stock' => $this->stock(),
-            'commandes' => $this->commandes($du, $au),
-            'clients' => $this->clients(),
-        };
+        [$entetes, $lignes] = $this->donnees($type, $du, $au, $coordonnees);
         if (count($lignes) > self::MAX_LIGNES) {
             $message = in_array($type, self::SANS_PERIODE, true)
                 ? 'Cet export dépasse ' . number_format(self::MAX_LIGNES, 0, ',', ' ') . ' lignes : il ne peut pas être produit en une fois.'
@@ -67,6 +58,38 @@ final class Csv
             'Content-Disposition' => 'attachment; filename="' . $nom . '"',
             'Cache-Control' => 'private, no-store',
         ]);
+    }
+
+    /**
+     * Contenu d'un export pour une pièce jointe (bilan du mois), sans les
+     * coordonnées des clients ; null s'il dépasse MAX_LIGNES.
+     *
+     * @return array{contenu: string, lignes: int}|null
+     */
+    public function contenu(string $type, string $du, string $au): ?array
+    {
+        [$entetes, $lignes] = $this->donnees($type, $du, $au, false);
+        if (count($lignes) > self::MAX_LIGNES) {
+            return null;
+        }
+
+        return ['contenu' => self::fichier($entetes, $lignes), 'lignes' => count($lignes)];
+    }
+
+    /** @return array{0: list<string>, 1: list<list<mixed>>} */
+    private function donnees(string $type, string $du, string $au, bool $coordonnees): array
+    {
+        $this->coordonnees = $coordonnees;
+
+        return match ($type) {
+            'ventes' => $this->ventes($du, $au),
+            'lignes' => $this->lignes($du, $au),
+            'paiements' => $this->paiements($du, $au),
+            'depenses' => $this->depenses($du, $au),
+            'stock' => $this->stock(),
+            'commandes' => $this->commandes($du, $au),
+            'clients' => $this->clients(),
+        };
     }
 
     // ---------------------------------------------------------------- types

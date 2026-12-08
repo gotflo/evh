@@ -56,7 +56,9 @@ final class Paiements
      * mode ; la session doit être celle qui est ouverte (409 sinon). Un
      * comptant est toujours rattaché à la session ouverte.
      *
-     * @param array{recu_le?: ?string, reference?: ?string, note?: ?string, utilisateur_id?: ?int, caisse_session_id?: ?int} $options
+     * Option acteur : Journal::SYSTEME pour un virement reconnu tout seul.
+     *
+     * @param array{recu_le?: ?string, reference?: ?string, note?: ?string, utilisateur_id?: ?int, caisse_session_id?: ?int, acteur?: string} $options
      * @return int identifiant du paiement
      */
     public function enregistrer(int $commandeId, string $type, string $mode, int $montantCents, array $options = []): int
@@ -106,7 +108,7 @@ final class Paiements
             'cree_le' => Horloge::maintenant(),
         ]);
         $commandes->recalculer($commandeId);
-        $this->ctx->journal()->noter(Journal::EQUIPE, $utilisateurId, 'paiement.enregistrer', 'commande', $commandeId, [
+        $this->ctx->journal()->noter($options['acteur'] ?? Journal::EQUIPE, $utilisateurId, 'paiement.enregistrer', 'commande', $commandeId, [
             'paiement_id' => $id, 'type' => $type, 'mode' => $mode, 'montant_cents' => $montantCents,
         ]);
         $this->ctx->signaler('commandes', 'compta');

@@ -10,7 +10,7 @@ import {
 import { MODE_PAIEMENT, TYPE_PAIEMENT, PAIEMENT_PREVU, CANAL, libelle } from '../../librairie/commun/libelles.js';
 import { obtenir, poster, ErreurApi } from '../api.js';
 import { peut, poulsMaintenant } from '../etat.js';
-import { fermerTiroirs, ouvrirClient } from '../routeur.js';
+import { fermerTiroirs, ouvrirClient, effacerAction } from '../routeur.js';
 import { creerTiroir } from '../ui/tiroir.js';
 import {
   bouton, pastilleCommande, pastillePaiement, carte, bandeau, squelette, erreurChargement, couvertureMini, pendant, aide, menuPlus,
@@ -42,6 +42,9 @@ const TYPES_COURRIEL = {
   equipe_nouvelle: 'Avis à l\'équipe : nouvelle commande',
   equipe_message: 'Avis à l\'équipe : message du client',
   equipe_annulee: 'Avis à l\'équipe : annulée par le client',
+  dernier_avis: 'Dernier avis avant annulation',
+  equipe_interac: 'Avis à l\'équipe : virement à confirmer',
+  equipe_courriel: 'Avis à l\'équipe : courriel reçu',
 };
 const STATUTS_COURRIEL = {
   en_attente: 'En attente d\'envoi',
@@ -57,6 +60,8 @@ let commande = null;
 let chargementEnCours = 0;
 let brouillonMessage = '';
 let brouillonNote = null;
+// Action venue d'un lien de courriel, jouée une fois la commande chargée.
+let actionEnAttente = null;
 
 const zones = {};
 // Fenêtres d'action ouvertes : prévenues quand la commande change sous leurs yeux.
@@ -77,13 +82,18 @@ function creer() {
 }
 
 export const tiroirCommande = {
-  synchroniser(id) {
+  synchroniser(id, action = null) {
     if (!id) {
       if (tiroir?.estOuvert) tiroir.fermer();
       idOuvert = null;
       return;
     }
     if (!tiroir) creer();
+    if (action) {
+      actionEnAttente = action;
+      effacerAction();
+      if (id === idOuvert && commande) setTimeout(jouerAction, 0);
+    }
     if (id !== idOuvert) {
       idOuvert = id;
       commande = null;
@@ -126,7 +136,10 @@ async function charger({ silencieux = false } = {}) {
     dessiner({ garderFocus: !premiere });
     suivis.forEach((verifier) => verifier(commande));
     // L'ouverture marque la commande vue et ses messages lus : compteurs à jour tout de suite.
-    if (premiere) poulsMaintenant();
+    if (premiere) {
+      poulsMaintenant();
+      jouerAction();
+    }
   } catch (erreur) {
     if (numero !== chargementEnCours || silencieux) return;
     Object.values(zones).forEach((z) => remplacer(z));
@@ -200,6 +213,38 @@ function dessiner({ garderFocus = false } = {}) {
   dessinerNote();
   dessinerHistorique();
   if (memoire) rendreFocus(memoire);
+}
+
+/**
+ * Action demandée par un bouton d'un courriel de l'équipe : la fenêtre
+ * s'ouvre déjà remplie, la personne n'a plus qu'à vérifier et confirmer.
+ */
+function jouerAction() {
+  const demande = actionEnAttente;
+  actionEnAttente = null;
+  if (!demande || !commande) return;
+  const c = commande;
+  if (demande.action === 'preparer') {
+    if (peut('commandes.gerer') && c.actions?.marquer_prete) preparer(false);
+    else toast(c.statut === 'prete' ? 'Cette commande est déjà prête' : 'Cette commande ne peut pas être marquée prête maintenant', { type: 'info' });
+  } else if (demande.action === 'encaisser') {
+    if (peut('paiements.enregistrer') && c.reste_cents > 0 && c.statut !== 'annulee') {
+      const montant = Number.parseInt(demande.montant, 10);
+      paiement('encaissement', {
+        montant: Number.isFinite(montant) && montant > 0 ? Math.min(montant, c.reste_cents) : null,
+        mode: Object.hasOwn(MODE_PAIEMENT, demande.mode) ? demande.mode : null,
+        reference: demande.reference || null,
+      });
+    } else {
+      toast(c.reste_cents > 0 ? 'Vous ne pouvez pas enregistrer de paiement' : 'Cette commande est déjà payée', { type: 'info' });
+    }
+  } else if (demande.action === 'repondre') {
+    const zoneTexte = zones.messages.querySelector('textarea');
+    if (zoneTexte) {
+      zoneTexte.scrollIntoView({ block: 'center' });
+      zoneTexte.focus();
+    }
+  }
 }
 
 function enAttente() {
@@ -675,13 +720,13 @@ function remettre() {
   surveillerVersion(modale, version, remettre);
 }
 
-function paiement(type) {
+function paiement(type, preremplir = {}) {
   const c = commande;
   const rembourser = type === 'remboursement';
   const operation = operationLibre(`commande-${c.id}:paiement-${type}`);
   if (!operation) return null;
   const aujourd = aujourdhui();
-  let modeChoisi = rembourser ? (dernierMode() || 'comptant') : (c.paiement_prevu === 'interac' ? 'interac' : 'comptant');
+  let modeChoisi = preremplir.mode || (rembourser ? (dernierMode() || 'comptant') : (c.paiement_prevu === 'interac' ? 'interac' : 'comptant'));
   const bandeauComptant = bandeau('Le comptant est rattaché à la caisse ouverte. Si elle est fermée, ouvrez-la d\'abord dans l\'écran Caisse.', { type: 'info' });
   bandeauComptant.hidden = modeChoisi !== 'comptant';
 
@@ -700,14 +745,16 @@ function paiement(type) {
       bandeauComptant,
       rangee(
         champ({
-          libelle: 'Montant', nom: 'montant', type: 'montant', requis: true, valeur: rembourser ? null : c.reste_cents,
+          libelle: 'Montant', nom: 'montant', type: 'montant', requis: true, valeur: rembourser ? null : (preremplir.montant ?? c.reste_cents),
           aide: rembourser ? `Au plus ${prix(c.paye_cents)}.` : null,
         }),
         champ({
           libelle: rembourser ? 'Date du remboursement' : 'Date de réception', nom: 'recu_le', type: 'date', requis: true, valeur: aujourd, max: aujourd, min: decalerJour(aujourd, -365),
         }),
       ),
-      champ({ libelle: 'Référence', nom: 'reference', longueurMax: 100, placeholder: 'Numéro de virement, de chèque...' }),
+      champ({
+        libelle: 'Référence', nom: 'reference', longueurMax: 100, placeholder: 'Numéro de virement, de chèque...', valeur: preremplir.reference || null,
+      }),
       champ({ libelle: 'Note', nom: 'note', longueurMax: 500 }),
       !rembourser && c.client?.courriel ? caseACocher({ libelle: 'Envoyer un reçu au client par courriel', nom: 'recu_courriel', coche: true }) : null,
     ],
@@ -751,7 +798,7 @@ function paiement(type) {
     },
     surFermer: () => quandFermee(c.id),
   });
-  surveillerVersion(modale, c.version, () => paiement(type));
+  surveillerVersion(modale, c.version, () => paiement(type, preremplir));
   return modale;
 }
 
