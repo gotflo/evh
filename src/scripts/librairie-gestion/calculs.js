@@ -250,3 +250,18 @@ export function messageAttente(message, secondes) {
   const premiere = texte.split(/(?<=\.)\s+/)[0];
   return `${premiere} Réessayez dans ${dureeAttente(secondes)}.`;
 }
+
+/**
+ * « Boost, tome 4 » : distingue deux livres au même titre (les tomes 3 et 4
+ * de Boost s'appellent tous deux « À son image pour dominer »). null sans collection.
+ */
+export function serieLivre(livre) {
+  if (!livre?.collection) return null;
+  return livre.tome ? `${livre.collection}, tome ${livre.tome}` : livre.collection;
+}
+
+/** « À son image pour dominer (Boost, tome 4) », pour choisir le bon livre. */
+export function titreAvecSerie(livre) {
+  const serie = serieLivre(livre);
+  return serie ? `${livre.titre} (${serie})` : livre.titre;
+}

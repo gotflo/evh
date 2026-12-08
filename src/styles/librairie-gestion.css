@@ -1244,6 +1244,12 @@ dialog { color: inherit; }
 @media (max-width: 560px) {
   .g-toasts { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(0.75rem + var(--g-sur-b)); }
 }
+/* Barre collée en bas (Enregistrer, total de la caisse sur mobile) : les
+   notifications passent au-dessus au lieu de cacher ses boutons. */
+body:has(.g-barre-enregistrer) .g-toasts { bottom: calc(5.75rem + var(--g-sur-b)); }
+@media (max-width: 899px) {
+  body:has(.g-caisse-barre) .g-toasts { bottom: calc(5.75rem + var(--g-sur-b)); }
+}
 
 /* ============================================================
    PAGINATION
@@ -1534,6 +1540,7 @@ a.g-liste-item:hover .g-liste-item-titre { color: var(--g-teal); }
   box-shadow: var(--g-ombre-haute);
   animation: g-glisse-bas 0.14s ease;
 }
+.g-plus.g-plus-droite > .g-plus-menu { left: 0; right: auto; }
 @media (max-width: 560px) {
   .g-actions-barre > .g-btn, .g-actions-barre > .g-plus { flex: 1 1 calc(50% - 0.5rem); }
   .g-actions-barre > .g-plus > summary { width: 100%; }

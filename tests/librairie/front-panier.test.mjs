@@ -36,6 +36,16 @@ test('apercuDe garde seulement ce qui sert à afficher le panier', () => {
   assert.deepEqual(apercu.couverture, { petite: '/medias/librairie/3-a-360.webp', grande: null, couleur: '#112233', ratio: 0.7 });
 });
 
+test('apercuDe garde la collection et le tome : deux tomes peuvent avoir le même titre', () => {
+  const apercu = apercuDe(livre(4, { titre: 'À son image pour dominer', collection: 'Boost', tome: 4 }));
+  assert.equal(apercu.serie, 'Boost, tome 4');
+  assert.equal(apercuDe(livre(5, { collection: 'Boost', tome: null })).serie, 'Boost');
+  assert.equal(apercuDe(livre(6)).serie, '');
+  // Relu depuis le stockage : l'aperçu gardé redonne la même série.
+  const relu = normaliserPanier([{ livre_id: 4, quantite: 1, apercu }]);
+  assert.equal(relu[0].apercu.serie, 'Boost, tome 4');
+});
+
 test('ajouter un livre, puis le même : la quantité s\'additionne', () => {
   let r = ajouterLigne([], livre(1));
   assert.equal(r.ajoutee, 1);

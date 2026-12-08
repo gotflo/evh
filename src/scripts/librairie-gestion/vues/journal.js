@@ -110,7 +110,7 @@ export function monter(conteneur, { params }) {
               h('span', { class: 'g-journal-texte' }, e.texte || e.action),
               h('span', { class: 'g-liste-item-sous' }, e.utilisateur || 'Système')),
             lienEntite(e))))))),
-      donnees?.pagination ? h('div', { class: 'g-journal-pied' }, pagination(donnees.pagination, (n) => majParams({ page: n }), { unite: 'actions' })) : null);
+      donnees?.pagination ? h('div', { class: 'g-journal-pied' }, pagination(donnees.pagination, (n) => majParams({ page: n }), { unite: 'action' })) : null);
   }
 
   async function recharger({ silencieux = false } = {}) {

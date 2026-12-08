@@ -88,6 +88,14 @@ export function menuPlus(elements, { texte = 'Plus d\'actions', petit = false, s
       },
     }, el.icone ? icone(el.icone, { taille: 18 }) : null, el.texte))),
   );
+  // Le menu s'aligne sur le bord droit du bouton ; s'il déborde à gauche
+  // (bouton au début d'un volet ou d'une carte), il s'ouvre vers la droite.
+  details.addEventListener('toggle', () => {
+    details.classList.remove('g-plus-droite');
+    const menu = details.querySelector('.g-plus-menu');
+    if (!details.open || !menu) return;
+    if (menu.getBoundingClientRect().left < bordGaucheVisible(details) + 4) details.classList.add('g-plus-droite');
+  });
   details.addEventListener('keydown', (evenement) => {
     if (evenement.key === 'Escape' && details.open) {
       evenement.stopPropagation();
@@ -97,6 +105,15 @@ export function menuPlus(elements, { texte = 'Plus d\'actions', petit = false, s
     }
   });
   return details;
+}
+
+/** Bord gauche de la zone où un élément reste visible (premier parent qui coupe ce qui dépasse). */
+function bordGaucheVisible(element) {
+  for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+    const style = getComputedStyle(parent);
+    if (style.overflowX !== 'visible' || style.overflowY !== 'visible') return parent.getBoundingClientRect().left;
+  }
+  return 0;
 }
 
 /* ---------- Pastilles d'état ---------- */

@@ -27,11 +27,22 @@ function couvertureCourte(couverture) {
   };
 }
 
+/**
+ * « Boost, tome 4 » : deux tomes peuvent porter le même titre. Lu depuis un
+ * livre de l'API (collection, tome) ou depuis un aperçu déjà gardé (serie).
+ */
+function serieDe(livre) {
+  if (typeof livre?.serie === 'string') return livre.serie.slice(0, 160);
+  if (typeof livre?.collection !== 'string' || livre.collection === '') return '';
+  return Number.isInteger(livre.tome) ? `${livre.collection}, tome ${livre.tome}` : livre.collection;
+}
+
 /** Aperçu à garder dans le panier, à partir d'un LivreCarte ou d'une LivreFiche. */
 export function apercuDe(livre) {
   return {
     slug: String(livre?.slug ?? ''),
     titre: String(livre?.titre ?? ''),
+    serie: serieDe(livre),
     auteur: String(livre?.auteur?.nom ?? livre?.auteur ?? ''),
     prix_cents: Number.isInteger(livre?.prix_cents) ? livre.prix_cents : null,
     couverture: couvertureCourte(livre?.couverture),

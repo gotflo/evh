@@ -14,7 +14,7 @@ import {
   lienBouton, carte, squeletteCartes, squelette, erreurChargement, aide, onglets,
 } from '../ui/elements.js';
 import { barres } from '../ui/graphique.js';
-import { chargeurUnique, estAnnulation } from './partage.js';
+import { chargeurUnique, estAnnulation, titreAvecSerie } from './partage.js';
 
 const PERIODES = [
   { cle: 'jour', texte: 'Aujourd\'hui', precedente: 'hier' },
@@ -107,7 +107,7 @@ export function monter(conteneur, { params }) {
         note: 'Montant non visible pour votre rôle',
       }) : null,
       c.encaisse_cents !== null && c.encaisse_cents !== undefined
-        ? kpi({ libelle: 'Argent reçu', valeur: prix(c.encaisse_cents), icone: 'caisse', note: 'Tous modes de paiement' })
+        ? kpi({ libelle: 'Argent reçu', valeur: prix(c.encaisse_cents), icone: 'caisse', note: 'Tous modes, remboursements déduits' })
         : null,
       kpi({
         libelle: 'À préparer', valeur: nombre(c.commandes_a_preparer ?? 0), icone: 'commandes', href: '#/commandes?statut=recue',
@@ -152,7 +152,7 @@ export function monter(conteneur, { params }) {
             ? h('ol', { class: 'g-liste g-classement' }, meilleurs.map((m, i) => h('li', {},
               h('a', { class: 'g-liste-item', href: `#/catalogue/${m.livre_id}` },
                 h('span', { class: 'g-rang' }, String(i + 1)),
-                h('span', { class: 'g-liste-item-textes' }, h('span', { class: 'g-liste-item-titre' }, m.titre), h('span', { class: 'g-liste-item-sous' }, pluriel(m.quantite, 'exemplaire'))),
+                h('span', { class: 'g-liste-item-textes' }, h('span', { class: 'g-liste-item-titre' }, titreAvecSerie(m)), h('span', { class: 'g-liste-item-sous' }, pluriel(m.quantite, 'exemplaire'))),
                 m.ventes_cents !== null && m.ventes_cents !== undefined ? h('span', { class: 'g-liste-item-valeur' }, prix(m.ventes_cents)) : null))))
             : h('p', { class: 'g-secondaire' }, 'Aucune vente sur cette période pour le moment.'),
         })),
@@ -171,14 +171,14 @@ export function monter(conteneur, { params }) {
           actions: [lienBouton('Voir le stock', '#/stock?faible=1', { type: 'fantome', petit: true })],
           corps: h('ul', { class: 'g-liste' }, faibles.slice(0, 6).map((l) => h('li', {},
             h('a', { class: 'g-liste-item', href: `#/catalogue/${l.livre_id}` },
-              h('span', { class: 'g-liste-item-textes' }, h('span', { class: 'g-liste-item-titre' }, l.titre), h('span', { class: 'g-liste-item-sous' }, `Seuil : ${l.seuil}`)),
+              h('span', { class: 'g-liste-item-textes' }, h('span', { class: 'g-liste-item-titre' }, titreAvecSerie(l)), h('span', { class: 'g-liste-item-sous' }, `Seuil : ${l.seuil}`)),
               h('span', { class: ['g-liste-item-valeur', l.disponible <= 0 ? 'g-rouge' : 'g-orange-texte'] }, l.disponible <= 0 ? 'Épuisé' : `${l.disponible} en stock`))))),
         }) : null,
         aParaitre.length ? carte({
           titre: 'À paraître',
           corps: h('ul', { class: 'g-liste' }, aParaitre.slice(0, 6).map((l) => h('li', {},
             h('a', { class: 'g-liste-item', href: `#/catalogue/${l.livre_id}` },
-              h('span', { class: 'g-liste-item-textes' }, h('span', { class: 'g-liste-item-titre' }, l.titre), h('span', { class: 'g-liste-item-sous' }, l.date_sortie ? `Sortie le ${jourMois(l.date_sortie)}` : 'Date à venir')),
+              h('span', { class: 'g-liste-item-textes' }, h('span', { class: 'g-liste-item-titre' }, titreAvecSerie(l)), h('span', { class: 'g-liste-item-sous' }, l.date_sortie ? `Sortie le ${jourMois(l.date_sortie)}` : 'Date à venir')),
               h('span', { class: 'g-liste-item-valeur' }, pluriel(l.reservations || 0, 'réservation')))))),
         }) : null,
         !peut('compta.voir') ? aide('Les montants détaillés (argent reçu, valeur du stock) sont visibles par les personnes qui ont accès à la comptabilité.') : null));

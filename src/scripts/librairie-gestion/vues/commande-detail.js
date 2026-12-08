@@ -27,7 +27,9 @@ import {
   remboursementDu, decalerJour, effetPaiement, minusculeInitiale,
 } from '../calculs.js';
 import { operationPour, operationsEnSuspens } from '../stockage.js';
-import { nomComplet, lienCourriel, lienTelephone, nomLibrairie } from './partage.js';
+import {
+  nomComplet, lienCourriel, lienTelephone, nomLibrairie, titreAvecSerie,
+} from './partage.js';
 
 const TYPES_COURRIEL = {
   confirmation: 'Confirmation de commande',
@@ -37,6 +39,9 @@ const TYPES_COURRIEL = {
   recu_caisse: 'Reçu de caisse',
   message: 'Message de la librairie',
   rappel_retrait: 'Rappel de retrait',
+  equipe_nouvelle: 'Avis à l\'équipe : nouvelle commande',
+  equipe_message: 'Avis à l\'équipe : message du client',
+  equipe_annulee: 'Avis à l\'équipe : annulée par le client',
 };
 const STATUTS_COURRIEL = {
   en_attente: 'En attente d\'envoi',
@@ -394,7 +399,7 @@ function dessinerLignes() {
       return h('li', { class: 'g-ligne-commande' },
         couvertureMini(l.couverture, l.titre, { taille: 'moyenne' }),
         h('div', { class: 'g-ligne-commande-textes' },
-          h('p', { class: 'g-livre-cellule-titre' }, l.titre),
+          h('p', { class: 'g-livre-cellule-titre' }, titreAvecSerie(l)),
           l.auteur ? h('p', { class: 'g-livre-cellule-auteur' }, l.auteur) : null,
           h('div', { class: 'g-qtes' }, morceaux)),
         h('div', { class: 'g-ligne-commande-prix' },
@@ -560,7 +565,7 @@ function dessinerHistorique() {
         : h('p', { class: 'g-secondaire' }, 'Rien à signaler pour le moment.'),
       courriels.length
         ? h('div', { class: 'g-courriels' },
-          h('p', { class: 'g-info-libelle' }, 'Courriels au client'),
+          h('p', { class: 'g-info-libelle' }, 'Courriels envoyés'),
           h('ul', { class: 'g-liste' }, courriels.map((m) => h('li', { class: 'g-liste-item' },
             icone('courriel', { taille: 16 }),
             h('span', { class: 'g-liste-item-textes' },
@@ -616,7 +621,7 @@ function remettre() {
   const champs = lignes.map((l) => {
     const max = l.quantite_allouee ?? l.pretes;
     const bloc = champ({
-      libelle: l.titre, nom: `ligne_${l.id}`, type: 'number', valeur: max, min: 0, max, inputmode: 'numeric', classe: 'g-champ-quantite',
+      libelle: titreAvecSerie(l), nom: `ligne_${l.id}`, type: 'number', valeur: max, min: 0, max, inputmode: 'numeric', classe: 'g-champ-quantite',
       aide: `${max} réservé${max > 1 ? 's' : ''}`,
     });
     entrees.set(l.id, { entree: bloc.querySelector('input'), max });
@@ -891,7 +896,7 @@ function retour() {
 
   const champsLignes = lignes.map((l) => {
     const bloc = champ({
-      libelle: l.titre, nom: `ligne_${l.id}`, type: 'number', valeur: 0, min: 0, max: l.quantite_remise, inputmode: 'numeric', classe: 'g-champ-quantite',
+      libelle: titreAvecSerie(l), nom: `ligne_${l.id}`, type: 'number', valeur: 0, min: 0, max: l.quantite_remise, inputmode: 'numeric', classe: 'g-champ-quantite',
       aide: `${l.quantite_remise} remis`,
     });
     const entree = bloc.querySelector('input');

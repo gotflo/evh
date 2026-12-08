@@ -78,11 +78,14 @@ export function traiterErreur(erreur, {
   }
 
   if (erreur.statut === 409 && erreur.code === 'caisse_fermee') {
+    // Le serveur dit déjà pourquoi (comptant, vente ou remise) ; on ajoute quoi
+    // faire. « Un autre mode » n'a de sens que dans un formulaire de paiement.
     const avecCaisse = peut('caisse.utiliser');
+    const choixMode = Boolean(formulaire?.elements?.namedItem?.('mode'));
     const conseil = avecCaisse
-      ? 'Ouvrez-la dans l\'écran Caisse, ou choisissez un autre mode.'
-      : 'Choisissez un autre mode, ou demandez à un vendeur d\'ouvrir la caisse.';
-    const texte = `${erreur.message} Un paiement en comptant doit passer par une caisse ouverte. ${conseil}`;
+      ? `Ouvrez-la dans l'écran Caisse${choixMode ? ', ou choisissez un autre mode' : ''}.`
+      : (choixMode ? 'Choisissez un autre mode, ou demandez à un vendeur d\'ouvrir la caisse.' : 'Demandez à un vendeur d\'ouvrir la caisse.');
+    const texte = `${erreur.message} ${conseil}`;
     if (!formulaire || !messageFormulaire(formulaire, texte)) {
       toast('La caisse est fermée', {
         type: 'attention',

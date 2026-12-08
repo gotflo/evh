@@ -213,7 +213,7 @@ export function monter(conteneur, { params }) {
           filtresActifs ? bouton('Retirer les filtres', { onClick: () => majParams({ q: null, paiement: null, canal: null, du: null, au: null, page: null }) }) : null,
         ),
       }), { direct });
-    remplacer(zonePagination, donnees?.pagination ? h('div', { class: 'g-carte-pied' }, pagination(donnees.pagination, (n) => majParams({ page: n }), { unite: 'commandes' })) : null);
+    remplacer(zonePagination, donnees?.pagination ? h('div', { class: 'g-carte-pied' }, pagination(donnees.pagination, (n) => majParams({ page: n }), { unite: 'commande' })) : null);
     dessinerSelection();
   }
 

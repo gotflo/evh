@@ -91,17 +91,19 @@ final class Compta
             'par_livre' => array_map(static fn (array $l) => [
                 'livre_id' => (int) $l['livre_id'],
                 'titre' => $l['titre'],
+                'collection' => $l['collection'],
+                'tome' => $l['tome'] === null ? null : (int) $l['tome'],
                 'quantite' => (int) $l['quantite'],
                 'ventes_cents' => (int) $l['nettes'],
                 'marge_brute_cents' => (int) $l['nettes'] - (int) $l['cout'],
             ], $base->lignes(
-                'SELECT v.livre_id, COALESCE(lv.titre, MAX(l.titre)) AS titre, SUM(v.quantite) AS quantite,
+                'SELECT v.livre_id, COALESCE(lv.titre, MAX(l.titre)) AS titre, lv.collection, lv.tome, SUM(v.quantite) AS quantite,
                         SUM(v.montant_net_cents) AS nettes, SUM(v.cout_cents) AS cout
                    FROM lib_ventes v
                    JOIN lib_commande_lignes l ON l.id = v.ligne_id
                    LEFT JOIN lib_livres lv ON lv.id = v.livre_id
                   WHERE v.jour BETWEEN ? AND ?
-                  GROUP BY v.livre_id, lv.titre
+                  GROUP BY v.livre_id, lv.titre, lv.collection, lv.tome
                   ORDER BY nettes DESC, titre
                   LIMIT 500',
                 [$du, $au]

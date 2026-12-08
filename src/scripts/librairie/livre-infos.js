@@ -32,10 +32,12 @@ export function infoCourte(livre) {
   if (livre.disponibilite === 'a_paraitre') {
     return livre.date_sortie ? `Paraît le ${date(livre.date_sortie)}` : 'Date de sortie à venir';
   }
+  // Le tome passe avant le nombre restant : deux tomes de Boost portent le même
+  // titre, et la pastille « Derniers exemplaires » dit déjà que le stock est bas.
+  if (livre.collection) return livre.tome ? `${livre.collection}, tome ${livre.tome}` : livre.collection;
   if (livre.disponibilite === 'stock_limite' && Number.isInteger(livre.restants)) {
     return livre.restants > 1 ? `Plus que ${livre.restants} exemplaires` : 'Plus qu\'un exemplaire';
   }
-  if (livre.collection) return livre.tome ? `${livre.collection}, tome ${livre.tome}` : livre.collection;
   return '';
 }
 

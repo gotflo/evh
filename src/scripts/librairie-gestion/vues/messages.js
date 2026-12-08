@@ -9,12 +9,15 @@ import { majParams, ouvrirCommande } from '../routeur.js';
 import {
   entetePage, onglets, chargement, vide, erreurChargement, avatar, compteur, aide,
 } from '../ui/elements.js';
-import { chargeurUnique, estAnnulation, nomComplet } from './partage.js';
+import { chargeurUnique, estAnnulation } from './partage.js';
 
+// Le fil donne déjà le nom complet dans `nom` (« prénom nom », ou le courriel) :
+// `prenom` n'y est ajouté que pour préfixer le dernier message, il ne faut pas
+// le recoller devant.
 function nomClient(client) {
   if (!client) return 'Client';
   if (typeof client === 'string') return client;
-  return nomComplet(client) || 'Client';
+  return client.nom || client.prenom || 'Client';
 }
 
 /**

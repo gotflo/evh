@@ -41,6 +41,8 @@ final class StockControleur extends ControleurGestion
                 'livre_id' => (int) $l['id'],
                 'titre' => $l['titre'],
                 'auteur' => $l['auteur_nom'],
+                'collection' => $l['collection'],
+                'tome' => $l['tome'] === null ? null : (int) $l['tome'],
                 'statut' => $l['statut'],
                 'stock_physique' => $physique,
                 'stock_reserve' => (int) $l['stock_reserve'],
@@ -154,10 +156,12 @@ final class StockControleur extends ControleurGestion
         $objet['lignes'] = array_map(static fn (array $l) => [
             'livre_id' => (int) $l['livre_id'],
             'titre' => $l['titre'],
+            'collection' => $l['collection'],
+            'tome' => $l['tome'] === null ? null : (int) $l['tome'],
             'quantite' => (int) $l['quantite'],
             'cout_unitaire_cents' => $couts ? (int) $l['cout_unitaire_cents'] : null,
         ], $base->lignes(
-            'SELECT rl.livre_id, rl.quantite, rl.cout_unitaire_cents, l.titre
+            'SELECT rl.livre_id, rl.quantite, rl.cout_unitaire_cents, l.titre, l.collection, l.tome
                FROM lib_reception_lignes rl JOIN lib_livres l ON l.id = rl.livre_id
               WHERE rl.reception_id = ? ORDER BY rl.id',
             [(int) $ligne['id']]

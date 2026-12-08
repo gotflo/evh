@@ -534,8 +534,13 @@ verifier($faux['statut'] === 404 && $autre['statut'] === 404 && $faux['json']['m
 $r = $visiteur->post($public('suivi/message'), ['reference' => $reference, 'jeton' => $jeton, 'texte' => 'Puis-je passer samedi ?']);
 verifier($r['statut'] === 201 && ($r['json']['commande']['messages'][0]['texte'] ?? '') === 'Puis-je passer samedi ?' && ($r['json']['commande']['version'] ?? 0) > $version, 'message du client : 201, version changée');
 verifier($visiteur->post($public('suivi/message'), ['reference' => $reference, 'jeton' => $jeton, 'texte' => ''])['statut'] === 422, 'message vide : 422');
+$equipe = adresse('equipe');
+$base->executer('INSERT INTO lib_reglages (cle, valeur, modifie_le) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)', ['notifications_equipe', json_encode([$equipe]), Horloge::maintenant()]);
 $r = $visiteur->post($public('suivi/annuler'), ['reference' => $reference, 'jeton' => $jeton]);
 verifier($r['statut'] === 200 && ($r['json']['commande']['statut'] ?? '') === 'annulee', 'annulation par le client : commande annulée');
+$avisEquipe = attendreCourriel($equipe);
+verifier($avisEquipe !== null && str_contains($avisEquipe['Subject'], 'annulée par le client'), 'annulation par le client : équipe prévenue par courriel', $avisEquipe['Subject'] ?? null);
+$base->executer("DELETE FROM lib_reglages WHERE cle = 'notifications_equipe'");
 verifier((int) $base->valeur('SELECT stock_reserve FROM lib_livres WHERE id = ?', [$enStock]) === 0, 'réservation libérée');
 $courriel = attendreCourriel($marie, 2);
 verifier($courriel !== null && str_contains($courriel['Subject'], 'annulée'), 'courriel d\'annulation reçu');

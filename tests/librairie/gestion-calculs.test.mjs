@@ -30,6 +30,8 @@ import {
   stockABouge,
   dureeAttente,
   messageAttente,
+  serieLivre,
+  titreAvecSerie,
 } from '../../src/scripts/librairie-gestion/calculs.js';
 
 test('lireHash : chemin et paramètres', () => {
@@ -225,4 +227,11 @@ test("délai d'attente d'un 429 ou d'un 503 (Retry-After)", () => {
   assert.equal(messageAttente(indisponible, null), indisponible);
   assert.equal(messageAttente('Trop de connexions en même temps. Patientez quelques secondes, puis réessayez.', 5),
     'Trop de connexions en même temps. Réessayez dans 5 secondes.');
+});
+
+test('titreAvecSerie : distingue deux tomes au même titre', () => {
+  assert.equal(titreAvecSerie({ titre: 'À son image pour dominer', collection: 'Boost', tome: 4 }), 'À son image pour dominer (Boost, tome 4)');
+  assert.equal(titreAvecSerie({ titre: 'Hors série', collection: 'Boost', tome: null }), 'Hors série (Boost)');
+  assert.equal(titreAvecSerie({ titre: 'Seul', collection: null }), 'Seul');
+  assert.equal(serieLivre({ titre: 'Seul' }), null);
 });

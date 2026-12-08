@@ -34,6 +34,8 @@ export function nomComplet(client) {
   return morceaux.length ? morceaux.join(' ') : (client.nom || client.courriel || '');
 }
 
+export { serieLivre, titreAvecSerie } from '../calculs.js';
+
 export function lienCourriel(courriel) {
   if (!courriel) return null;
   return h('a', { href: `mailto:${courriel}`, class: 'g-lien-contact' }, icone('courriel', { taille: 16 }), h('span', {}, courriel));

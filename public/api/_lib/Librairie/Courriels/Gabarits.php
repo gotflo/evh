@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Evh\Librairie\Courriels;
 
+use Evh\Librairie\Catalogue\Catalogue;
 use Evh\Librairie\Commandes\Commandes;
 use Evh\Librairie\Socle\Contexte;
 use Evh\Librairie\Socle\Horloge;
@@ -63,11 +64,12 @@ final class Gabarits
             'confirmation' => $this->confirmation($destinataire, $commande),
             'equipe_nouvelle' => $this->equipeNouvelle($destinataire, $commande),
             'prete' => $this->prete($destinataire, $commande, (bool) ($p['partielle'] ?? false)),
-            'annulee' => $this->annulee($destinataire, $commande, (string) ($p['par'] ?? 'equipe'), (int) ($p['rembourse_cents'] ?? 0)),
+            'annulee' => $this->annulee($destinataire, $commande, (string) ($p['par'] ?? 'equipe'), (int) ($p['rembourse_cents'] ?? 0), (string) ($p['rembourse_mode'] ?? '')),
             'paiement' => $this->paiement($destinataire, $commande, (int) ($p['paiement_id'] ?? 0)),
             'recu_caisse' => $this->recuCaisse($destinataire, $commande, (int) ($p['monnaie_cents'] ?? 0)),
             'message' => $this->messageEquipe($destinataire, $commande, (int) ($p['message_id'] ?? 0)),
             'equipe_message' => $this->messageClient($destinataire, $commande, (int) ($p['message_id'] ?? 0)),
+            'equipe_annulee' => $this->equipeAnnulee($destinataire, $commande),
             'rappel_retrait' => $this->rappelRetrait($destinataire, $commande),
             default => throw new \RuntimeException('Type de courriel inconnu : ' . $courriel['type']),
         };
@@ -82,7 +84,7 @@ final class Gabarits
             'avertissement_securite' => $this->avertissementSecurite($destinataire, (string) $p['nom']),
             'invitation' => $this->invitation($destinataire, (string) $p['jeton'], (string) $p['nom'], (string) $p['role']),
             'reinitialisation' => $this->reinitialisation($destinataire, (string) $p['jeton'], (string) $p['nom']),
-            'alerte_confirmation' => $this->alerteConfirmation($destinataire, (string) $p['jeton'], (string) $p['titre']),
+            'alerte_confirmation' => $this->alerteConfirmation($destinataire, (string) $p['jeton'], Catalogue::titreAvecSerie($p)),
             default => throw new \RuntimeException('Type de courriel immédiat inconnu : ' . $type),
         };
     }
@@ -129,9 +131,10 @@ final class Gabarits
         if ($partielle) {
             $blocs[] = ['texte', 'Une partie de votre commande ' . $c['reference'] . ' est prête. Vous pouvez venir chercher ces livres dès maintenant :'];
             $blocs[] = ['livres', $this->lignesLivres($pretes, static fn (array $l) => (int) $l['quantite_allouee']), []];
-            $blocs[] = ['encadre', 'Encore attendus', [
+            $blocs[] = ['encadre', count($attendus) > 1 ? 'Encore attendus' : 'Encore attendu', [
                 $this->titres($attendus, true) . '.',
-                'Nous vous écrirons dès leur arrivée. Vous pouvez aussi attendre d\'avoir tout pour vous déplacer une seule fois.',
+                (count($attendus) > 1 ? 'Nous vous écrirons dès leur arrivée.' : 'Nous vous écrirons dès son arrivée.')
+                    . ' Vous pouvez aussi attendre d\'avoir tout pour vous déplacer une seule fois.',
             ]];
         } else {
             $blocs[] = ['texte', 'Bonne nouvelle : votre commande ' . $c['reference'] . ' est prête. Elle vous attend à la table de la librairie.'];
@@ -148,7 +151,7 @@ final class Gabarits
         return $this->message($a, $sujet, $partielle ? 'Une partie est prête' : 'Votre commande est prête', $blocs);
     }
 
-    private function annulee(string $a, array $c, string $par, int $rembourse): MailMessage
+    private function annulee(string $a, array $c, string $par, int $rembourse, string $mode = ''): MailMessage
     {
         $lignes = $this->ctx->commandes()->lignes((int) $c['id']);
         $remis = array_filter($lignes, static fn (array $l) => (int) $l['quantite_remise'] > 0);
@@ -162,7 +165,14 @@ final class Gabarits
             $blocs[] = ['texte', 'Les livres qui vous ont déjà été remis restent les vôtres.'];
         }
         if ($rembourse > 0) {
-            $blocs[] = ['texte', 'Nous vous remboursons ' . self::prix($rembourse) . '.'];
+            $moyen = match ($mode) {
+                'comptant' => ' en argent comptant',
+                'carte' => ' sur votre carte',
+                'interac' => ' par virement Interac',
+                'cheque' => ' par chèque',
+                default => '',
+            };
+            $blocs[] = ['texte', 'Nous vous remboursons ' . self::prix($rembourse) . $moyen . '.'];
         }
         $blocs[] = ['texte', 'Si c\'est une erreur, ou pour toute question, répondez simplement à ce courriel.'];
         $blocs[] = ['bouton', $this->lienSuivi($c), 'Voir ma commande'];
@@ -273,7 +283,7 @@ final class Gabarits
     {
         $base = $this->ctx->base();
         $alerte = $base->ligne(
-            "SELECT al.*, l.titre, l.slug, l.statut AS livre_statut, au.nom AS auteur_nom
+            "SELECT al.*, l.titre, l.collection, l.tome, l.slug, l.statut AS livre_statut, au.nom AS auteur_nom
                FROM lib_alertes al
                JOIN lib_livres l ON l.id = al.livre_id
                LEFT JOIN lib_auteurs au ON au.id = l.auteur_id
@@ -291,7 +301,7 @@ final class Gabarits
         $blocs = [
             // Jamais de texte saisi par le public dans ce courriel (API 8, 2026-12-05).
             ['texte', 'Bonjour,'],
-            ['texte', 'Vous nous aviez demandé de vous prévenir : « ' . $alerte['titre'] . ' »'
+            ['texte', 'Vous nous aviez demandé de vous prévenir : « ' . Catalogue::titreAvecSerie($alerte) . ' »'
                 . ($alerte['auteur_nom'] ? ', par ' . $alerte['auteur_nom'] . ',' : '')
                 . ' est maintenant disponible à la librairie de l\'église.'],
             ['texte', 'Vous pouvez le réserver en ligne, puis le récupérer à l\'église.'],
@@ -300,7 +310,7 @@ final class Gabarits
             ['signature'],
         ];
 
-        return $this->message($a, '« ' . $alerte['titre'] . ' » est disponible à la librairie', 'Le livre est arrivé', $blocs, ['List-Unsubscribe' => '<' . $retrait . '>']);
+        return $this->message($a, '« ' . Catalogue::titreAvecSerie($alerte) . ' » est disponible à la librairie', 'Le livre est arrivé', $blocs, ['List-Unsubscribe' => '<' . $retrait . '>']);
     }
 
     /**
@@ -323,6 +333,34 @@ final class Gabarits
     }
 
     // ---------------------------------------------------------------- équipe
+
+    /** Le client a annulé lui-même sa commande depuis sa page de suivi. */
+    private function equipeAnnulee(string $a, array $c): MailMessage
+    {
+        $lignes = array_values(array_filter(
+            $this->ctx->commandes()->lignes((int) $c['id']),
+            static fn (array $l) => (int) $l['quantite_annulee'] > 0
+        ));
+        $nom = trim(($c['client_prenom'] ?? '') . ' ' . ($c['client_nom'] ?? ''));
+        $blocs = [
+            ['texte', ($nom !== '' ? $nom : 'Le client') . ' a annulé sa commande depuis sa page de suivi. Les livres qui lui étaient réservés sont de nouveau en vente.'],
+            ['reference', 'Commande', $c['reference']],
+        ];
+        if ($lignes !== []) {
+            $blocs[] = ['livres', $this->lignesLivres($lignes, static fn (array $l) => (int) $l['quantite_annulee']), []];
+        }
+        $blocs[] = ['texte', 'Si vous aviez déjà mis ces livres de côté, remettez-les simplement avec les autres.'];
+        $blocs[] = ['bouton', $this->ctx->liens()->gestion('commandes?commande=' . (int) $c['id']), 'Ouvrir la commande'];
+
+        return $this->message(
+            $a,
+            'Commande ' . $c['reference'] . ' annulée par le client' . ($nom !== '' ? ' (' . $nom . ')' : ''),
+            'Commande annulée',
+            $blocs,
+            [],
+            $c['client_courriel'] ?: null
+        );
+    }
 
     private function equipeNouvelle(string $a, array $c): MailMessage
     {
@@ -518,7 +556,7 @@ final class Gabarits
         foreach ($lignes as $l) {
             $q = $quantite($l);
             $resultat[] = [
-                (string) $l['titre'],
+                Catalogue::titreAvecSerie($l),
                 ($l['auteur'] ? $l['auteur'] . ', ' : '') . $q . ' exemplaire' . ($q > 1 ? 's' : ''),
                 self::prix($q * (int) $l['prix_unitaire_cents']),
             ];
@@ -533,11 +571,13 @@ final class Gabarits
         $titres = array_map(static function (array $l) use ($attente): string {
             $q = $attente ? Commandes::enAttente($l) : (int) $l['quantite'];
 
-            return '« ' . $l['titre'] . ' »' . ($q > 1 ? ' (' . $q . ' exemplaires)' : '');
+            return '« ' . Catalogue::titreAvecSerie($l) . ' »' . ($q > 1 ? ' (' . $q . ' exemplaires)' : '');
         }, $lignes);
 
         return self::liste($titres, 'et');
     }
+
+    /** « À son image pour dominer (Boost, tome 4) » : deux tomes peuvent porter le même titre. */
 
     private function lienSuivi(array $c): string
     {
@@ -662,7 +702,9 @@ final class Gabarits
             $texte .= match ($bloc[0]) {
                 'texte', 'petit' => $bloc[1] . "\n\n",
                 'reference' => $bloc[1] . ' : ' . $bloc[2] . "\n\n",
-                'livres' => implode('', array_map(static fn (array $l) => '- ' . $l[0] . ' (' . $l[1] . ') : ' . $l[2] . "\n", $bloc[1]))
+                // Titre déjà suivi de sa série entre parenthèses : pas de deuxième paire collée.
+                'livres' => implode('', array_map(static fn (array $l) => '- ' . $l[0]
+                    . (str_ends_with($l[0], ')') ? ', ' . $l[1] : ' (' . $l[1] . ')') . ' : ' . $l[2] . "\n", $bloc[1]))
                     . implode('', array_map(static fn (array $t) => $t[0] . ' : ' . $t[1] . "\n", $bloc[2])) . "\n",
                 'encadre' => mb_strtoupper($bloc[1]) . "\n" . implode("\n", $bloc[2]) . "\n\n",
                 'bouton' => $bloc[2] . ' : ' . $bloc[1] . "\n\n",

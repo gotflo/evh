@@ -102,7 +102,7 @@ final class Csv
     private function lignes(string $du, string $au): array
     {
         $lignes = $this->ctx->base()->lignes(
-            'SELECT v.jour, v.type, v.quantite, v.montant_net_cents, v.cout_cents, c.reference, l.titre, l.prix_unitaire_cents, lv.isbn
+            'SELECT v.jour, v.type, v.quantite, v.montant_net_cents, v.cout_cents, c.reference, l.titre, l.prix_unitaire_cents, lv.isbn, lv.collection, lv.tome
                FROM lib_ventes v
                JOIN lib_commandes c ON c.id = v.commande_id
                JOIN lib_commande_lignes l ON l.id = v.ligne_id
@@ -116,7 +116,7 @@ final class Csv
         return [
             ['Date', 'Commande', 'Livre', 'ISBN', 'Mouvement', 'Quantité', 'Prix unitaire', 'Ventes nettes', 'Coût des ventes', 'Marge brute'],
             array_map(static fn (array $l) => [
-                $l['jour'], $l['reference'], $l['titre'], (string) ($l['isbn'] ?? ''), $l['type'] === 'retour' ? 'Retour' : 'Remise',
+                $l['jour'], $l['reference'], Catalogue::titreAvecSerie($l), (string) ($l['isbn'] ?? ''), $l['type'] === 'retour' ? 'Retour' : 'Remise',
                 (int) $l['quantite'], self::montant((int) $l['prix_unitaire_cents']), self::montant((int) $l['montant_net_cents']),
                 self::montant((int) $l['cout_cents']), self::montant((int) $l['montant_net_cents'] - (int) $l['cout_cents']),
             ], $lignes),
@@ -180,7 +180,7 @@ final class Csv
         return [
             ['Titre', 'Auteur', 'ISBN', 'Statut', 'Suivi du stock', 'Stock physique', 'Réservé', 'Disponible', 'Seuil', 'Prix', 'Coût moyen', 'Valeur du stock'],
             array_map(static fn (array $l) => [
-                $l['titre'], (string) ($l['auteur_nom'] ?? ''), (string) ($l['isbn'] ?? ''), $statuts[$l['statut']] ?? $l['statut'],
+                Catalogue::titreAvecSerie($l), (string) ($l['auteur_nom'] ?? ''), (string) ($l['isbn'] ?? ''), $statuts[$l['statut']] ?? $l['statut'],
                 (int) $l['suivi_stock'] === 1 ? 'oui' : 'non', (int) $l['stock_physique'], (int) $l['stock_reserve'], Catalogue::disponible($l),
                 (int) $l['seuil_alerte'], self::montant((int) $l['prix_cents']), self::montant((int) $l['cout_moyen_cents']),
                 self::montant((int) $l['suivi_stock'] === 1 ? max(0, (int) $l['stock_physique']) * (int) $l['cout_moyen_cents'] : 0),

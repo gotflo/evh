@@ -21,7 +21,7 @@ import { toast } from '../ui/toasts.js';
 import { traiterErreur } from '../ui/erreurs.js';
 import { ecartInventaire, normaliserComptes, stockABouge } from '../calculs.js';
 import { CLE_INVENTAIRE, lireJson, ecrireJson } from '../stockage.js';
-import { champRecherche } from './partage.js';
+import { champRecherche, titreAvecSerie } from './partage.js';
 
 const lireComptes = () => normaliserComptes(lireJson('local', CLE_INVENTAIRE));
 
@@ -100,7 +100,7 @@ export function monter(conteneur) {
       const zoneBouge = h('p', { class: 'g-inventaire-bouge', role: 'note', hidden: true });
       const zoneEcart = h('span', { class: 'g-inventaire-ecart' });
       const entree = h('input', {
-        type: 'number', class: 'g-entree', min: 0, max: 99999, inputmode: 'numeric', 'aria-label': `Exemplaires comptés de ${l.titre}`, placeholder: '?',
+        type: 'number', class: 'g-entree', min: 0, max: 99999, inputmode: 'numeric', 'aria-label': `Exemplaires comptés de ${titreAvecSerie(l)}`, placeholder: '?',
       });
       entree.value = compteDe(id) ?? '';
 
@@ -140,7 +140,7 @@ export function monter(conteneur) {
       majLignes.set(id, maj);
       return h('div', { class: 'g-inventaire-ligne', dataset: { id } },
         h('div', { class: 'g-inventaire-textes' },
-          h('p', { class: 'g-livre-cellule-titre' }, l.titre),
+          h('p', { class: 'g-livre-cellule-titre' }, titreAvecSerie(l)),
           zoneSysteme,
           zoneBouge),
         entree,
@@ -151,7 +151,7 @@ export function monter(conteneur) {
       majLignes.clear();
       const cle = normaliser(filtre);
       const visibles = livres.filter((l) => {
-        if (cle && !normaliser(`${l.titre} ${l.auteur || ''}`).includes(cle)) return false;
+        if (cle && !normaliser(`${titreAvecSerie(l)} ${l.auteur || ''}`).includes(cle)) return false;
         if (seulementEcarts) {
           const e = ecartDe(l);
           return (e !== null && e !== 0) || aBouge(l);
@@ -237,7 +237,7 @@ export function monter(conteneur) {
       }
       const bouges = comptes_.filter(aBouge);
       if (bouges.length && !malgreMouvements) {
-        const titres = bouges.slice(0, 4).map((l) => `« ${l.titre} »`).join(', ');
+        const titres = bouges.slice(0, 4).map((l) => `« ${titreAvecSerie(l)} »`).join(', ');
         const ok = await confirmer({
           titre: bouges.length > 1 ? 'Des livres ont bougé depuis votre compte' : 'Un livre a bougé depuis votre compte',
           message: `${titres}${bouges.length > 4 ? ` et ${bouges.length - 4} autre${bouges.length - 4 > 1 ? 's' : ''}` : ''} : des ventes ou des réceptions ont eu lieu après le compte. Le valider tel quel créerait de faux écarts. Recomptez ${bouges.length > 1 ? 'ces livres' : 'ce livre'} d'abord.`,
@@ -281,7 +281,7 @@ export function monter(conteneur) {
 
     function resultat(reponse) {
       const ecarts = (reponse.ecarts || []).filter((e) => e.avant !== e.apres);
-      const titres = new Map(livres.map((l) => [l.livre_id, l.titre]));
+      const titres = new Map(livres.map((l) => [l.livre_id, titreAvecSerie(l)]));
       const modale = ouvrirModale({
         titre: 'Inventaire validé',
         taille: 'petite',

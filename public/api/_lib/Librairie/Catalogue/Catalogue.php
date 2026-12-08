@@ -57,6 +57,19 @@ final class Catalogue
         return (int) $livre['stock_physique'] - (int) $livre['stock_reserve'];
     }
 
+    /** Titre suivi de la série et du tome, pour distinguer les tomes qui portent le même titre. */
+    public static function titreAvecSerie(array $livre): string
+    {
+        $titre = (string) $livre['titre'];
+        $collection = trim((string) ($livre['collection'] ?? ''));
+        if ($collection === '') {
+            return $titre;
+        }
+        $tome = (int) ($livre['tome'] ?? 0);
+
+        return $titre . ' (' . $collection . ($tome > 0 ? ', tome ' . $tome : '') . ')';
+    }
+
     /** Disponibilité d'un livre publié (PLAN 5.1). */
     public static function disponibilite(array $livre, ?string $aujourdhui = null): string
     {

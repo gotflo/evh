@@ -42,7 +42,7 @@ final class TableauControleur extends ControleurGestion
         $comptaService = $this->ctx->service(Compta::class);
 
         $faibles = $base->lignes(
-            "SELECT l.id, l.titre, l.stock_physique, l.stock_reserve, l.seuil_alerte FROM lib_livres l
+            "SELECT l.id, l.titre, l.collection, l.tome, l.stock_physique, l.stock_reserve, l.seuil_alerte FROM lib_livres l
               WHERE l.statut = 'publie' AND l.suivi_stock = 1 AND l.stock_physique - l.stock_reserve <= l.seuil_alerte
               ORDER BY l.stock_physique - l.stock_reserve, l.titre LIMIT 20"
         );
@@ -69,13 +69,15 @@ final class TableauControleur extends ControleurGestion
             'meilleurs' => array_map(static fn (array $l) => [
                 'livre_id' => (int) $l['livre_id'],
                 'titre' => $l['titre'],
+                'collection' => $l['collection'],
+                'tome' => $l['tome'] === null ? null : (int) $l['tome'],
                 'quantite' => (int) $l['quantite'],
                 'ventes_cents' => $compta ? (int) $l['nettes'] : null,
             ], $base->lignes(
-                'SELECT v.livre_id, l.titre, SUM(v.quantite) AS quantite, SUM(v.montant_net_cents) AS nettes
+                'SELECT v.livre_id, l.titre, l.collection, l.tome, SUM(v.quantite) AS quantite, SUM(v.montant_net_cents) AS nettes
                    FROM lib_ventes v JOIN lib_livres l ON l.id = v.livre_id
                   WHERE v.jour BETWEEN ? AND ?
-                  GROUP BY v.livre_id, l.titre
+                  GROUP BY v.livre_id, l.titre, l.collection, l.tome
                  HAVING SUM(v.quantite) > 0
                   ORDER BY quantite DESC, nettes DESC LIMIT 5',
                 [$du, $aujourdhui]
@@ -83,6 +85,8 @@ final class TableauControleur extends ControleurGestion
             'stock_faible' => array_map(static fn (array $l) => [
                 'livre_id' => (int) $l['id'],
                 'titre' => $l['titre'],
+                'collection' => $l['collection'],
+                'tome' => $l['tome'] === null ? null : (int) $l['tome'],
                 'disponible' => max(0, (int) $l['stock_physique'] - (int) $l['stock_reserve']),
                 'seuil' => (int) $l['seuil_alerte'],
             ], $faibles),
@@ -145,7 +149,7 @@ final class TableauControleur extends ControleurGestion
     private function aParaitre(string $aujourdhui): array
     {
         $livres = $this->ctx->base()->lignes(
-            "SELECT l.id, l.titre, l.date_sortie,
+            "SELECT l.id, l.titre, l.collection, l.tome, l.date_sortie,
                     (SELECT COALESCE(SUM(cl.quantite - cl.quantite_remise - cl.quantite_annulee), 0)
                        FROM lib_commande_lignes cl JOIN lib_commandes c ON c.id = cl.commande_id
                       WHERE cl.livre_id = l.id AND c.statut <> 'annulee') AS reservations
@@ -158,6 +162,8 @@ final class TableauControleur extends ControleurGestion
         return array_map(static fn (array $l) => [
             'livre_id' => (int) $l['id'],
             'titre' => $l['titre'],
+            'collection' => $l['collection'],
+            'tome' => $l['tome'] === null ? null : (int) $l['tome'],
             'date_sortie' => $l['date_sortie'],
             'reservations' => (int) $l['reservations'],
         ], $livres);

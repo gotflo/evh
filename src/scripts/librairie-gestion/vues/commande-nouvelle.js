@@ -18,7 +18,7 @@ import { succes } from '../ui/toasts.js';
 import { confirmer } from '../ui/modale.js';
 import { traiterErreur } from '../ui/erreurs.js';
 import { sousTotal, estIsbn, normaliserIsbn } from '../calculs.js';
-import { champRecherche, nomComplet } from './partage.js';
+import { champRecherche, nomComplet, titreAvecSerie } from './partage.js';
 
 export function monter(conteneur) {
   const operation = new Operation();
@@ -94,7 +94,7 @@ export function monter(conteneur) {
           },
         },
         couvertureMini(l.couverture, l.titre),
-        h('span', { class: 'g-livre-cellule-textes' }, h('span', { class: 'g-livre-cellule-titre' }, l.titre), h('span', { class: 'g-livre-cellule-auteur' }, l.auteur?.nom || '')),
+        h('span', { class: 'g-livre-cellule-textes' }, h('span', { class: 'g-livre-cellule-titre' }, titreAvecSerie(l)), h('span', { class: 'g-livre-cellule-auteur' }, l.auteur?.nom || '')),
         pastilleDispo(l.disponibilite, l.restants),
         h('span', { class: 'g-fort g-nombre' }, prix(l.prix_cents)),
         icone('plus', { taille: 18 })))
@@ -134,7 +134,7 @@ export function monter(conteneur) {
         return h('div', { class: ['g-panier-ligne', refusee && 'a-erreur'] },
           couvertureMini(livre.couverture, livre.titre),
           h('div', { class: 'g-panier-ligne-textes' },
-            h('p', { class: 'g-livre-cellule-titre' }, livre.titre),
+            h('p', { class: 'g-livre-cellule-titre' }, titreAvecSerie(livre)),
             h('p', { class: 'g-livre-cellule-auteur' }, `${prix(livre.prix_cents)} l'unité`),
             attente > 0
               ? h('p', { class: refusee ? 'g-champ-erreur' : 'g-secondaire' }, refusee

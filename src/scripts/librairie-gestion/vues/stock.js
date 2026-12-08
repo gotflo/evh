@@ -19,7 +19,7 @@ import { modaleFormulaire, ouvrirModale, confirmer } from '../ui/modale.js';
 import { succes, toast } from '../ui/toasts.js';
 import { traiterErreur } from '../ui/erreurs.js';
 import {
-  chargeurUnique, estAnnulation, champRecherche, selectFiltre, dateFiltre, cellule,
+  chargeurUnique, estAnnulation, champRecherche, selectFiltre, dateFiltre, cellule, titreAvecSerie,
 } from './partage.js';
 
 /**
@@ -199,7 +199,7 @@ export function monter(conteneur, { params }) {
     const faibles = etat.faible === '1';
     const livres = (stock.livres || []).filter((l) => {
       if (faibles && !estFaible(l)) return false;
-      return !cle || normaliser(`${l.titre} ${l.auteur || ''}`).includes(cle);
+      return !cle || normaliser(`${titreAvecSerie(l)} ${l.auteur || ''}`).includes(cle);
     });
     const nbFaibles = (stock.livres || []).filter(estFaible).length;
     const totaux = stock.totaux || {};
@@ -218,7 +218,7 @@ export function monter(conteneur, { params }) {
       }, h('span', { class: 'g-kpi-libelle' }, 'Stock faible'), h('span', { class: 'g-kpi-valeur' }, String(nbFaibles)), h('span', { class: 'g-kpi-note' }, faibles ? 'Touchez pour tout revoir' : 'Touchez pour les voir seuls')));
 
     const colonnes = [
-      { cle: 'titre', titre: 'Livre', principale: true, rendu: (l) => cellule(l.titre, l.auteur || '') },
+      { cle: 'titre', titre: 'Livre', principale: true, rendu: (l) => cellule(titreAvecSerie(l), l.auteur || '') },
       { cle: 'physique', titre: 'Tablettes', droite: true, rendu: (l) => (l.suivi_stock ? String(l.stock_physique) : '-') },
       { cle: 'reserve', titre: 'Réservés', droite: true, rendu: (l) => (l.suivi_stock ? String(l.stock_reserve) : '-') },
       {
@@ -266,7 +266,7 @@ export function monter(conteneur, { params }) {
           ],
           vide: vide('Aucune réception', 'Chaque arrivée de livres enregistrée apparaîtra ici.', gererStock ? lienBouton('Recevoir des livres', '#/stock/reception', { type: 'primaire', icone: 'plus' }) : null),
         }),
-        reponse.pagination ? h('div', { class: 'g-carte-pied' }, pagination(reponse.pagination, (n) => majParams({ page: n }), { unite: 'réceptions' })) : null));
+        reponse.pagination ? h('div', { class: 'g-carte-pied' }, pagination(reponse.pagination, (n) => majParams({ page: n }), { unite: 'réception' })) : null));
     } catch (erreur) {
       if (estAnnulation(erreur) || silencieux) return;
       remplacer(zoneContenu, h('div', { class: 'g-carte' }, erreurChargement(erreur.message, () => vueReceptions())));
@@ -290,7 +290,7 @@ export function monter(conteneur, { params }) {
           lignes: r.lignes || [],
           idLigne: (l) => l.livre_id,
           colonnes: [
-            { cle: 'titre', titre: 'Livre', principale: true, rendu: (l) => l.titre },
+            { cle: 'titre', titre: 'Livre', principale: true, rendu: (l) => titreAvecSerie(l) },
             { cle: 'q', titre: 'Quantité', droite: true, rendu: (l) => String(l.quantite) },
             { cle: 'cout', titre: 'Coût unitaire', droite: true, rendu: (l) => prix(l.cout_unitaire_cents) },
             { cle: 'total', titre: 'Total', droite: true, rendu: (l) => prix(l.cout_unitaire_cents * l.quantite) },
@@ -316,12 +316,12 @@ export function monter(conteneur, { params }) {
       const reponse = await charger((signal) => obtenir('stock/mouvements', {
         livre_id: etat.livre, type: etat.type, du: etat.du, au: etat.au, page: etat.page,
       }, { signal }));
-      const titres = new Map((stock.livres || []).map((l) => [l.livre_id, l.titre]));
+      const titres = new Map((stock.livres || []).map((l) => [l.livre_id, titreAvecSerie(l)]));
       const filtreLivre = selectFiltre({
         etiquette: 'Livre',
         valeur: etat.livre,
         classe: 'g-champ-filtre g-champ-large',
-        options: [{ valeur: '', texte: 'Tous les livres' }, ...(stock.livres || []).map((l) => ({ valeur: String(l.livre_id), texte: l.titre }))],
+        options: [{ valeur: '', texte: 'Tous les livres' }, ...(stock.livres || []).map((l) => ({ valeur: String(l.livre_id), texte: titreAvecSerie(l) }))],
         surChange: (v) => majParams({ livre: v, page: null }),
       });
       const filtreType = selectFiltre({
@@ -357,7 +357,7 @@ export function monter(conteneur, { params }) {
             ].filter(Boolean),
             vide: vide('Aucun mouvement', 'Aucun mouvement ne correspond à ces filtres.'),
           }),
-          reponse.pagination ? h('div', { class: 'g-carte-pied' }, pagination(reponse.pagination, (n) => majParams({ page: n }), { unite: 'mouvements' })) : null)));
+          reponse.pagination ? h('div', { class: 'g-carte-pied' }, pagination(reponse.pagination, (n) => majParams({ page: n }), { unite: 'mouvement' })) : null)));
     } catch (erreur) {
       if (estAnnulation(erreur) || silencieux) return;
       remplacer(zoneContenu, h('div', { class: 'g-carte' }, erreurChargement(erreur.message, () => vueMouvements())));
@@ -376,7 +376,7 @@ export function monter(conteneur, { params }) {
       const corriges = reponse.corriges || [];
       if (!corriges.length) succes('Tout était juste', { texte: 'Aucune réservation à corriger.' });
       else {
-        const titres = new Map((stock?.livres || []).map((l) => [l.livre_id, l.titre]));
+        const titres = new Map((stock?.livres || []).map((l) => [l.livre_id, titreAvecSerie(l)]));
         ouvrirModale({
           titre: 'Réservations corrigées',
           taille: 'petite',

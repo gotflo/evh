@@ -21,7 +21,7 @@ import { modaleFormulaire, ouvrirModale, confirmer } from '../ui/modale.js';
 import { succes } from '../ui/toasts.js';
 import { traiterErreur } from '../ui/erreurs.js';
 import { decalerJour, estIsbn, normaliserIsbn } from '../calculs.js';
-import { champRecherche } from './partage.js';
+import { champRecherche, titreAvecSerie } from './partage.js';
 
 export function monter(conteneur) {
   const operation = new Operation();
@@ -94,7 +94,7 @@ export function monter(conteneur) {
         },
         couvertureMini(l.couverture, l.titre),
         h('span', { class: 'g-livre-cellule-textes' },
-          h('span', { class: 'g-livre-cellule-titre' }, l.titre),
+          h('span', { class: 'g-livre-cellule-titre' }, titreAvecSerie(l)),
           h('span', { class: 'g-livre-cellule-auteur' }, [l.auteur?.nom, l.en_attente ? `${l.en_attente} en précommande` : null].filter(Boolean).join(', '))),
         icone('plus', { taille: 18 })))
         : h('p', { class: 'g-secondaire g-resultats-vide' }, 'Aucun livre trouvé. S\'il est nouveau, créez d\'abord sa fiche dans le catalogue.'));
@@ -128,7 +128,7 @@ export function monter(conteneur) {
       }
       remplacer(zoneLignes, lignes.map((ligne) => {
         const entreeQte = h('input', {
-          type: 'number', class: 'g-entree', min: 1, max: 9999, inputmode: 'numeric', name: `quantite_${ligne.livre.id}`, 'aria-label': `Quantité reçue de ${ligne.livre.titre}`, placeholder: '0',
+          type: 'number', class: 'g-entree', min: 1, max: 9999, inputmode: 'numeric', name: `quantite_${ligne.livre.id}`, 'aria-label': `Quantité reçue de ${titreAvecSerie(ligne.livre)}`, placeholder: '0',
         });
         entreeQte.value = ligne.quantite ?? '';
         entreeQte.addEventListener('input', () => {
@@ -137,7 +137,7 @@ export function monter(conteneur) {
           majTotal();
         });
         const entreeCout = h('input', {
-          type: 'text', class: 'g-entree g-entree-montant', inputmode: 'decimal', name: `cout_${ligne.livre.id}`, 'aria-label': `Coût par exemplaire de ${ligne.livre.titre}`, placeholder: '0,00', autocomplete: 'off',
+          type: 'text', class: 'g-entree g-entree-montant', inputmode: 'decimal', name: `cout_${ligne.livre.id}`, 'aria-label': `Coût par exemplaire de ${titreAvecSerie(ligne.livre)}`, placeholder: '0,00', autocomplete: 'off',
         });
         entreeCout.value = Number.isFinite(ligne.cout) ? montantSaisie(ligne.cout) : '';
         entreeCout.addEventListener('input', () => {
@@ -147,8 +147,10 @@ export function monter(conteneur) {
         const bloc = h('div', { class: 'g-reception-ligne' },
           couvertureMini(ligne.livre.couverture, ligne.livre.titre),
           h('div', { class: 'g-panier-ligne-textes' },
-            h('p', { class: 'g-livre-cellule-titre' }, ligne.livre.titre),
-            ligne.livre.en_attente ? h('p', { class: 'g-secondaire' }, `${ligne.livre.en_attente} exemplaire${ligne.livre.en_attente > 1 ? 's' : ''} en précommande seront servis en premier.`) : null),
+            h('p', { class: 'g-livre-cellule-titre' }, titreAvecSerie(ligne.livre)),
+            ligne.livre.en_attente ? h('p', { class: 'g-secondaire' }, ligne.livre.en_attente > 1
+              ? `${ligne.livre.en_attente} exemplaires en précommande seront servis en premier.`
+              : '1 exemplaire en précommande sera servi en premier.') : null),
           h('div', { class: 'g-champ g-champ-compact' }, h('span', { class: 'g-champ-libelle', 'aria-hidden': 'true' }, 'Quantité'), entreeQte, h('p', { class: 'g-champ-erreur' })),
           h('div', { class: 'g-champ g-champ-compact' }, h('span', { class: 'g-champ-libelle', 'aria-hidden': 'true' }, 'Coût unitaire'), h('div', { class: 'g-entree-groupe' }, entreeCout, h('span', { class: 'g-entree-suffixe' }, '$')), h('p', { class: 'g-champ-erreur' })),
           bouton('', {

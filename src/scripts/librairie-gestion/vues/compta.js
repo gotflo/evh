@@ -23,7 +23,7 @@ import { succes } from '../ui/toasts.js';
 import { traiterErreur } from '../ui/erreurs.js';
 import { tableau } from '../ui/tableau.js';
 import { pagination } from '../ui/pagination.js';
-import { periode as bornesPeriode, effetPaiement, texteSigne } from '../calculs.js';
+import { periode as bornesPeriode, effetPaiement, texteSigne, titreAvecSerie } from '../calculs.js';
 import {
   chargeurUnique, estAnnulation, selectFiltre, dateFiltre, cellule, nomComplet, lienExport,
 } from './partage.js';
@@ -251,7 +251,7 @@ export function monter(conteneur, { params }) {
         corps: tableau({
           legende: 'Ventes par livre sur la période',
           colonnes: [
-            { cle: 'titre', titre: 'Livre', rendu: (l) => h('a', { class: 'g-lien-discret g-fort', href: `#/catalogue/${l.livre_id}` }, l.titre) },
+            { cle: 'titre', titre: 'Livre', rendu: (l) => h('a', { class: 'g-lien-discret g-fort', href: `#/catalogue/${l.livre_id}` }, titreAvecSerie(l)) },
             { cle: 'quantite', titre: 'Exemplaires', droite: true, rendu: (l) => h('span', { class: 'g-nombre' }, nombre(l.quantite || 0)) },
             { cle: 'ventes', titre: 'Ventes nettes', droite: true, rendu: (l) => h('span', { class: 'g-nombre' }, prix(l.ventes_cents || 0)) },
             { cle: 'marge', titre: 'Marge brute', droite: true, rendu: (l) => montantSigne(l.marge_brute_cents) },
@@ -301,7 +301,7 @@ export function monter(conteneur, { params }) {
       aide('Chaque fermeture de caisse compare l\'argent compté au comptant attendu (fond de départ + ventes en comptant - remboursements en comptant).'),
       h('div', { class: 'g-carte g-carte-plate' },
         tableauClotures(reponse.sessions || []),
-        reponse.pagination ? h('div', { class: 'g-carte-pied' }, pagination(reponse.pagination, (n) => majParams({ page: n }), { unite: 'sessions de caisse' })) : null));
+        reponse.pagination ? h('div', { class: 'g-carte-pied' }, pagination(reponse.pagination, (n) => majParams({ page: n }), { unite: 'session de caisse', unites: 'sessions de caisse' })) : null));
   }
 
   /* ---------- Encaissements ---------- */
@@ -366,7 +366,7 @@ export function monter(conteneur, { params }) {
           classeLigne: (p) => (p.annule || p.annulation_de ? 'est-attenue' : ''),
           vide: vide('Aucun paiement', 'Rien n\'a été encaissé ni remboursé pendant cette période avec ces filtres.'),
         }),
-        reponse.pagination ? h('div', { class: 'g-carte-pied' }, pagination(reponse.pagination, (n) => majParams({ page: n }), { unite: 'paiements' })) : null));
+        reponse.pagination ? h('div', { class: 'g-carte-pied' }, pagination(reponse.pagination, (n) => majParams({ page: n }), { unite: 'paiement' })) : null));
   }
 
   function annulerPaiement(p) {
@@ -462,7 +462,7 @@ export function monter(conteneur, { params }) {
           classeLigne: (d) => (d.annulee || d.annulation_de ? 'est-attenue' : ''),
           vide: vide('Aucune dépense', 'Rien n\'a été dépensé pendant cette période avec ces filtres.', peutGerer ? bouton('Nouvelle dépense', { type: 'primaire', icone: 'plus', onClick: nouvelleDepense }) : null),
         }),
-        reponse.pagination ? h('div', { class: 'g-carte-pied' }, pagination(reponse.pagination, (n) => majParams({ page: n }), { unite: 'dépenses' })) : null),
+        reponse.pagination ? h('div', { class: 'g-carte-pied' }, pagination(reponse.pagination, (n) => majParams({ page: n }), { unite: 'dépense' })) : null),
       aide('Les achats de livres enregistrés avec une réception apparaissent ici tout seuls. Ne les saisissez pas une deuxième fois.'));
   }
 

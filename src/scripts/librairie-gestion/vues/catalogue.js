@@ -246,6 +246,7 @@ export function monter(conteneur, { params }) {
 
   function importer() {
     let apercu = null;
+    let avertissementsImport = [];
     // Clé d'idempotence : après une coupure, le nouvel essai ne crée jamais les livres en double.
     const operationImport = new Operation();
     const entree = h('input', { type: 'file', name: 'fichier', accept: '.csv,text/csv', class: 'g-entree g-fichier', required: true });
@@ -276,6 +277,8 @@ export function monter(conteneur, { params }) {
           donnees.set('fichier', fichier);
           const reponse = await televerser('livres/import/apercu', donnees);
           apercu = reponse.lignes || [];
+          // Colonnes ignorées (en-tête inconnu) : dites une fois, au-dessus des lignes.
+          avertissementsImport = reponse.avertissements || [];
           dessinerApercu();
           return false;
         }
@@ -313,6 +316,7 @@ export function monter(conteneur, { params }) {
       const erreurs = apercu.filter((l) => l.erreurs?.length).length;
       const doublons = apercu.filter((l) => l.doublon_de).length;
       remplacer(zoneApercu,
+        avertissementsImport.length ? bandeau(avertissementsImport.join(' '), { type: 'info' }) : null,
         bandeau(`${pluriel(apercu.length, 'ligne lue', 'lignes lues')}. ${erreurs ? `${pluriel(erreurs, 'ligne contient', 'lignes contiennent')} une erreur et ne ${erreurs > 1 ? 'seront' : 'sera'} pas importée${erreurs > 1 ? 's' : ''}.` : 'Aucune erreur.'} ${doublons ? `${pluriel(doublons, 'doublon possible')} : décochez ${doublons > 1 ? 'ceux' : 'celui'} que vous ne voulez pas.` : ''}`, { type: erreurs ? 'attention' : 'info' }),
         h('ul', { class: 'g-liste g-apercu-import' }, apercu.map((l) => {
           const caseGarder = h('input', {

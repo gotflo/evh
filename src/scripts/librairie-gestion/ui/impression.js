@@ -4,7 +4,7 @@
 import { h, remplacer, vider } from '../../librairie/commun/dom.js';
 import { prix, dateHeure, date, pluriel } from '../../librairie/commun/format.js';
 import { MODE_PAIEMENT, STATUT_COMMANDE, libelle } from '../../librairie/commun/libelles.js';
-import { minusculeInitiale } from '../calculs.js';
+import { minusculeInitiale, titreAvecSerie } from '../calculs.js';
 
 const MENTION_RECU = 'Reçu de vente. Ce document n\'est pas un reçu pour fins d\'impôt.';
 
@@ -72,7 +72,7 @@ export function bonPreparation(commande, nomLibrairie) {
       h('thead', {}, h('tr', {}, h('th', {}, 'Prêt'), h('th', {}, 'Livre'), h('th', { class: 'gi-droite' }, 'Qté'), h('th', { class: 'gi-droite' }, 'À remettre'), h('th', { class: 'gi-droite' }, 'En attente'))),
       h('tbody', {}, lignes.map((l) => h('tr', {},
         h('td', { class: 'gi-case' }, h('span', { class: 'gi-carre' })),
-        h('td', {}, h('strong', {}, l.titre), h('br'), h('span', { class: 'gi-pale' }, l.auteur || '')),
+        h('td', {}, h('strong', {}, titreAvecSerie(l)), h('br'), h('span', { class: 'gi-pale' }, l.auteur || '')),
         h('td', { class: 'gi-droite' }, String(l.quantite)),
         h('td', { class: 'gi-droite' }, String(l.quantite_allouee ?? l.pretes ?? 0)),
         h('td', { class: 'gi-droite' }, String(l.en_attente || 0)))))),
@@ -93,7 +93,7 @@ export function listePretes(commandes, nomLibrairie) {
         h('td', {}, h('strong', {}, c.reference), h('br'), h('span', { class: 'gi-pale' }, date(c.cree_le))),
         h('td', {}, nomClient(c.client) || c.client?.nom || '', c.client?.telephone ? [h('br'), h('span', { class: 'gi-pale' }, c.client.telephone)] : null),
         h('td', {}, (c.lignes || []).filter((l) => (l.quantite_allouee ?? l.pretes ?? 0) > 0)
-          .map((l) => h('div', {}, `${l.quantite_allouee ?? l.pretes} x ${l.titre}`))),
+          .map((l) => h('div', {}, `${l.quantite_allouee ?? l.pretes} x ${titreAvecSerie(l)}`))),
         h('td', { class: 'gi-droite' }, prix(c.reste_cents || 0)))))),
     h('p', { class: 'gi-total' }, `Total restant à encaisser : ${prix(total)}`));
 }
@@ -125,7 +125,7 @@ export function recu(commande, { monnaie = 0, nomLibrairie, contact } = {}) {
       h('tbody', {}, lignes.map((l) => {
         const { facturee, remise, aVenir } = quantites(l);
         return h('tr', {},
-          h('td', {}, l.titre),
+          h('td', {}, titreAvecSerie(l)),
           avecAVenir
             ? [h('td', { class: 'gi-droite' }, String(remise)), h('td', { class: 'gi-droite' }, String(aVenir))]
             : h('td', { class: 'gi-droite' }, String(facturee)),

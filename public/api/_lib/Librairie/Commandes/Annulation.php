@@ -131,7 +131,14 @@ final class Annulation
             $this->ctx->courriels()->mettreEnFile('annulee', (string) $commande['client_courriel'], ['commande_id' => $commandeId], [
                 'par' => $acteur,
                 'rembourse_cents' => $du,
+                'rembourse_mode' => $du > 0 ? (string) $remboursement['mode'] : null,
             ]);
+        }
+        // Annulée par le client lui-même : l'équipe l'apprend sans ouvrir la gestion.
+        if ($acteur === Journal::CLIENT) {
+            foreach ($this->ctx->reglages()->valeur('notifications_equipe') as $adresse) {
+                $this->ctx->courriels()->mettreEnFile('equipe_annulee', (string) $adresse, ['commande_id' => $commandeId]);
+            }
         }
         $this->ctx->signaler('commandes', 'stock');
 

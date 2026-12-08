@@ -99,6 +99,7 @@ export function lignePanier(ligne, serveur, { surQuantite, surRetirer, compact =
       lien
         ? h('a', { class: 'lib-ligne-titre', href: lien, text: apercu.titre })
         : h('p', { class: 'lib-ligne-titre', text: apercu.titre }),
+      apercu.serie ? h('p', { class: 'lib-ligne-auteur', text: apercu.serie }) : null,
       apercu.auteur ? h('p', { class: 'lib-ligne-auteur', text: apercu.auteur }) : null,
       etat ? h('p', { class: ['lib-ligne-etat', serveur?.en_attente > 0 && 'lib-ligne-etat--attente'], text: etat }) : null,
       Number.isInteger(apercu.prix_cents) && ligne.quantite > 1

@@ -74,7 +74,7 @@ final class Commandes
             }
             $ids = array_values(array_unique(array_map(static fn (array $l) => (int) $l['livre_id'], $lignes)));
             $livres = [];
-            foreach ($base->lignes('SELECT id, slug, couverture, couverture_couleur, couverture_ratio, suivi_stock FROM lib_livres WHERE id IN (' . Base::marques(count($ids)) . ')', $ids) as $livre) {
+            foreach ($base->lignes('SELECT id, slug, collection, tome, couverture, couverture_couleur, couverture_ratio, suivi_stock FROM lib_livres WHERE id IN (' . Base::marques(count($ids)) . ')', $ids) as $livre) {
                 $livres[(int) $livre['id']] = $livre;
             }
 
@@ -83,6 +83,8 @@ final class Commandes
 
                 return $ligne + [
                     'slug' => $livre['slug'] ?? null,
+                    'collection' => $livre['collection'] ?? null,
+                    'tome' => $livre['tome'] ?? null,
                     'couverture' => $livre['couverture'] ?? null,
                     'couverture_couleur' => $livre['couverture_couleur'] ?? null,
                     'couverture_ratio' => $livre['couverture_ratio'] ?? null,
@@ -92,7 +94,7 @@ final class Commandes
         }
 
         return $base->lignes(
-            'SELECT cl.*, l.slug, l.couverture, l.couverture_couleur, l.couverture_ratio, l.suivi_stock
+            'SELECT cl.*, l.slug, l.collection, l.tome, l.couverture, l.couverture_couleur, l.couverture_ratio, l.suivi_stock
                FROM lib_commande_lignes cl
                JOIN lib_livres l ON l.id = cl.livre_id
               WHERE cl.commande_id = ?
@@ -351,6 +353,8 @@ final class Commandes
                 'livre_id' => (int) $l['livre_id'],
                 'slug' => $l['slug'],
                 'titre' => $l['titre'],
+                'collection' => $l['collection'] ?? null,
+                'tome' => isset($l['tome']) ? (int) $l['tome'] : null,
                 'auteur' => $l['auteur'],
                 'couverture' => Couvertures::objet($l),
                 'quantite' => (int) $l['quantite'],

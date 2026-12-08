@@ -12,7 +12,7 @@ import {
 import { confirmer } from '../ui/modale.js';
 import { succes } from '../ui/toasts.js';
 import { traiterErreur } from '../ui/erreurs.js';
-import { chargeurUnique, estAnnulation, champRecherche, lienCourriel } from './partage.js';
+import { chargeurUnique, estAnnulation, champRecherche, lienCourriel, titreAvecSerie } from './partage.js';
 
 export function monter(conteneur, { params }) {
   let vue = params.vue === 'toutes' ? 'toutes' : 'attente';
@@ -69,7 +69,7 @@ export function monter(conteneur, { params }) {
       h('div', { class: 'g-attente' },
         couvertureMini(l.couverture, l.titre, { taille: 'moyenne' }),
         h('div', { class: 'g-attente-textes' },
-          h('a', { class: 'g-attente-titre g-lien-discret', href: `#/catalogue/${l.id}` }, l.titre || 'Livre'),
+          h('a', { class: 'g-attente-titre g-lien-discret', href: `#/catalogue/${l.id}` }, l.titre ? titreAvecSerie(l) : 'Livre'),
           l.auteur?.nom ? h('span', { class: 'g-secondaire' }, l.auteur.nom) : null,
           h('div', { class: 'g-attente-chiffres' },
             pastilleDispo(l.disponibilite, l.restants),
@@ -121,7 +121,7 @@ export function monter(conteneur, { params }) {
     const l = entree.livre;
     const ok = await confirmer({
       titre: 'Prévenir maintenant',
-      message: `Un courriel « ${l.titre} est disponible » partira vers ${pluriel(entree.en_attente, 'personne')} en attente.`,
+      message: `Un courriel « ${titreAvecSerie(l)} est disponible » partira vers ${pluriel(entree.en_attente, 'personne')} en attente.`,
       ok: 'Envoyer les courriels',
     });
     if (!ok) return;

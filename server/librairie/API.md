@@ -198,8 +198,8 @@ contact = coordonnées de l'église.
     {"cle": "remise", "libelle": "Remise", "date": null, "fait": false}
   ],
   "lignes": [
-    {"id": 81, "livre_id": 12, "slug": "devenir-un-porteur-de-gloire", "titre": "Devenir un porteur de Gloire", "auteur": "Apôtre Mohammed Sanogo", "couverture": {"petite": "...", "couleur": "#2b3a55", "ratio": 0.667}, "quantite": 2, "quantite_remise": 0, "quantite_annulee": 0, "pretes": 2, "en_attente": 0, "prix_unitaire_cents": 3000, "total_cents": 6000},
-    {"id": 82, "livre_id": 5, "slug": "les-4-m-de-la-femme-de-dieu", "titre": "Les 4 M de la femme de Dieu", "auteur": "Pasteure Lilliane Sanogo", "couverture": null, "quantite": 1, "quantite_remise": 0, "quantite_annulee": 0, "pretes": 0, "en_attente": 1, "prix_unitaire_cents": 4000, "total_cents": 4000}
+    {"id": 81, "livre_id": 12, "slug": "devenir-un-porteur-de-gloire", "titre": "Devenir un porteur de Gloire", "collection": null, "tome": null, "auteur": "Apôtre Mohammed Sanogo", "couverture": {"petite": "...", "couleur": "#2b3a55", "ratio": 0.667}, "quantite": 2, "quantite_remise": 0, "quantite_annulee": 0, "pretes": 2, "en_attente": 0, "prix_unitaire_cents": 3000, "total_cents": 6000},
+    {"id": 82, "livre_id": 5, "slug": "les-4-m-de-la-femme-de-dieu", "titre": "Les 4 M de la femme de Dieu", "collection": null, "tome": null, "auteur": "Pasteure Lilliane Sanogo", "couverture": null, "quantite": 1, "quantite_remise": 0, "quantite_annulee": 0, "pretes": 0, "en_attente": 1, "prix_unitaire_cents": 4000, "total_cents": 4000}
   ],
   "sous_total_cents": 10000,
   "rabais_cents": 0,
@@ -380,9 +380,9 @@ n'y figurent pas : rien à annoncer) ; `a_preparer` = commandes `recue` ; `non_v
     "livres_stock_faible": 2, "valeur_stock_cents": 145000
   },
   "serie": [{"date": "2026-11-02", "ventes_cents": 0, "nb": 0}],
-  "meilleurs": [{"livre_id": 12, "titre": "...", "quantite": 14, "ventes_cents": 42000}],
-  "stock_faible": [{"livre_id": 3, "titre": "...", "disponible": 1, "seuil": 3}],
-  "a_paraitre": [{"livre_id": 5, "titre": "...", "date_sortie": "2027-01-15", "reservations": 4}],
+  "meilleurs": [{"livre_id": 12, "titre": "...", "collection": "Boost", "tome": 4, "quantite": 14, "ventes_cents": 42000}],
+  "stock_faible": [{"livre_id": 3, "titre": "...", "collection": null, "tome": null, "disponible": 1, "seuil": 3}],
+  "a_paraitre": [{"livre_id": 5, "titre": "...", "collection": null, "tome": null, "date_sortie": "2027-01-15", "reservations": 4}],
   "activite": [{"date": "...", "texte": "Commande LIB-2026-0042 marquée prête", "utilisateur": "Marie T."}]
 }
 ```
@@ -406,12 +406,12 @@ financiers (`ventes_*`, `encaisse_cents`, `a_recevoir_cents`,
 |---|---|---|---|---|
 | GET | `livres` | `catalogue.voir` | `q`, `statut`, `disponibilite`, `categorie_id`, `auteur_id` | `{"ok":true,"livres":LivreGestion[]}` (sans pagination) |
 | GET | `livres/detail` | `catalogue.voir` | `id` | `{"ok":true,"livre":LivreGestion,"mouvements":Mouvement[] (20 derniers),"doublons":[{id,titre}]}` |
-| POST | `livres/enregistrer` | `catalogue.gerer` | `{"id"?,"version"?,"titre","sous_titre","auteur_id","categorie_id","collection","tome","editeur","isbn","pages","langue","format","date_sortie","description","prix_cents","prix_barre_cents","cout_moyen_cents"(création seulement),"seuil_alerte","suivi_stock","precommande_ouverte","limite_par_commande","statut","vedette","slug"?}` | `200/201 {"ok":true,"livre":LivreGestion,"avertissements":["Un livre au titre proche existe déjà : ..."]}` |
+| POST | `livres/enregistrer` | `catalogue.gerer` | `{"id"?,"version"?,"titre","sous_titre","auteur_id","categorie_id","collection","tome","editeur","isbn","pages","langue","format","date_sortie","description","prix_cents","prix_barre_cents","cout_moyen_cents"(création seulement),"seuil_alerte","suivi_stock","precommande_ouverte","limite_par_commande","statut","vedette","slug"?}` | `200/201 {"ok":true,"livre":LivreGestion,"avertissements":["Un livre au titre proche existe déjà : ...", "Ce numéro ISBN est déjà celui de ..."]}` |
 | POST | `livres/couverture` | `catalogue.gerer` | multipart `id`, `fichier` | `{"ok":true,"livre":LivreGestion}` |
 | POST | `livres/couverture/retirer` | `catalogue.gerer` | `{"id"}` | `{"ok":true,"livre"}` |
 | POST | `livres/statut` | `catalogue.gerer` | `{"ids":[..],"statut"}` | `{"ok":true,"modifies":n}` |
 | POST | `livres/vedette` | `catalogue.gerer` | `{"id"}` (`null` pour aucun ; un seul livre du moment) | `{"ok":true}` |
-| POST | `livres/dupliquer` | `catalogue.gerer` | `{"id"}` | `201 {"ok":true,"livre"}` (brouillon, stock 0, sans couverture) |
+| POST | `livres/dupliquer` | `catalogue.gerer` | `{"id"}` | `201 {"ok":true,"livre"}` (brouillon, stock 0, sans couverture ni ISBN) |
 | GET | `referentiels` | `catalogue.voir` | | `{"ok":true,"auteurs":[{id,nom,slug,bio,nb_livres}],"categories":[{id,nom,slug,description,ordre,nb_livres}],"collections":[{nom,nb_livres}],"fournisseurs":[{id,nom,contact,courriel,telephone,note,nb_receptions,nb_depenses}]}` |
 | POST | `auteurs/enregistrer` | `catalogue.gerer` | `{"id"?,"nom","bio"?}` | `{"ok":true,"auteur"}` |
 | POST | `auteurs/supprimer` | `catalogue.gerer` | `{"id"}` | `{"ok":true}` ou `409` si utilisé |
@@ -428,12 +428,12 @@ financiers (`ventes_*`, `encaisse_cents`, `a_recevoir_cents`,
 
 | Méthode | Route | Perm. | Corps / paramètres | Réponse |
 |---|---|---|---|---|
-| GET | `stock` | `catalogue.voir` | | `{"ok":true,"livres":[{"livre_id","titre","auteur","stock_physique","stock_reserve","disponible","seuil_alerte","cout_moyen_cents","valeur_cents","en_attente","disponibilite","suivi_stock"}],"totaux":{"exemplaires","valeur_cents"}}` (valeurs à `null` sans `compta.voir` ni `stock.gerer`) |
+| GET | `stock` | `catalogue.voir` | | `{"ok":true,"livres":[{"livre_id","titre","auteur","collection","tome","stock_physique","stock_reserve","disponible","seuil_alerte","cout_moyen_cents","valeur_cents","en_attente","disponibilite","suivi_stock"}],"totaux":{"exemplaires","valeur_cents"}}` (valeurs à `null` sans `compta.voir` ni `stock.gerer`) |
 | GET | `stock/mouvements` | `catalogue.voir` | `livre_id`?, `type`?, `du`?, `au`?, `page` | `{"ok":true,"mouvements":Mouvement[],"pagination"}` |
 | POST | `stock/ajuster` | `stock.gerer` | `{"livre_id","type":"ajustement"\|"perte"\|"don"\|"retour_fournisseur","quantite":-2,"note","desallouer":false}` | `{"ok":true,"livre":LivreGestion,"desallouees":["LIB-..."]}` ; note obligatoire ; `409` `{"code":"sous_reserve"}` si la baisse passe sous le réservé sans `desallouer` |
 | POST | `stock/inventaire` | `stock.gerer` | `{"lignes":[{"livre_id","compte"}],"note","desallouer":false}` | `{"ok":true,"ecarts":[{"livre_id","avant","apres"}],"commandes_completees":[...]}` |
 | GET | `receptions` | `catalogue.voir` | `page` | `{"ok":true,"receptions":[{"id","date","fournisseur","reference_facture","total_cents","nb_exemplaires","utilisateur"}],"pagination"}` |
-| GET | `receptions/detail` | `catalogue.voir` | `id` | `{"ok":true,"reception":{...,"lignes":[{"livre_id","titre","quantite","cout_unitaire_cents"}],"depense_id"}}` |
+| GET | `receptions/detail` | `catalogue.voir` | `id` | `{"ok":true,"reception":{...,"lignes":[{"livre_id","titre","collection","tome","quantite","cout_unitaire_cents"}],"depense_id"}}` |
 | POST | `receptions/enregistrer` | `stock.gerer` | idem ; `{"cle_idempotence","fournisseur_id"?,"date","reference_facture"?,"note"?,"lignes":[{"livre_id","quantite","cout_unitaire_cents"}],"creer_depense":true,"mode_paiement":"interac"}` | `201 {"ok":true,"reception_id","commandes_completees":["LIB-2026-0040"],"alertes_en_file":n}` |
 | POST | `stock/recalculer` | `stock.gerer` | `{}` | `{"ok":true,"corriges":[{"livre_id","avant","apres"}]}` |
 
@@ -473,7 +473,7 @@ financiers (`ventes_*`, `encaisse_cents`, `a_recevoir_cents`,
 
 | Méthode | Route | Perm. | Corps | Réponse |
 |---|---|---|---|---|
-| GET | `caisse` | `caisse.utiliser` | | `{"ok":true,"session":SessionCaisse\|null,"livres":[{"id","titre","auteur","isbn","prix_cents","disponible","suivi_stock","couverture"}],"pretes":CommandeResume[]}` |
+| GET | `caisse` | `caisse.utiliser` | | `{"ok":true,"session":SessionCaisse\|null,"livres":[{"id","titre","auteur","collection","tome","isbn","prix_cents","disponible","suivi_stock","couverture"}],"pretes":CommandeResume[]}` |
 | POST | `caisse/ouvrir` | `caisse.utiliser` | `{"fond_initial_cents"}` | `{"ok":true,"session"}` ; `409` si une session est déjà ouverte |
 | POST | `caisse/vente` | `caisse.utiliser` | idem ; `{"cle_idempotence","lignes":[{"livre_id","quantite","prix_unitaire_cents"?}],"rabais_cents":0,"paiements":[{"mode","montant_cents","recu_cents"?}],"client"?:{"prenom","nom","courriel","telephone"},"envoyer_recu":false}` | `201 {"ok":true,"commande":CommandeGestion,"monnaie_cents":1200}` |
 | POST | `caisse/retrait` | `caisse.utiliser` | idem ; `{"cle_idempotence","commande_id","version","paiements":[{"mode","montant_cents","recu_cents"?}],"envoyer_recu":false}` | `{"ok":true,"commande":CommandeGestion,"monnaie_cents":0}` |
@@ -525,7 +525,7 @@ directe : `422`. Pour un retrait, le paiement peut être nul ou partiel
   "a_recevoir_cents": 0,
   "acomptes_cents": 0,
   "valeur_stock_cents": 0,
-  "par_livre": [{"livre_id": 0, "titre": "", "quantite": 0, "ventes_cents": 0, "marge_brute_cents": 0}],
+  "par_livre": [{"livre_id": 0, "titre": "", "collection": null, "tome": null, "quantite": 0, "ventes_cents": 0, "marge_brute_cents": 0}],
   "clotures": []
 }
 ```
@@ -567,6 +567,7 @@ identifiants (jamais stocké avec des noms).
 | `recu_caisse` | client | vente ou retrait au comptoir avec `envoyer_recu` | oui |
 | `message` | client | message de l'équipe | oui |
 | `equipe_message` | `notifications_equipe` | message d'un client (un courriel au plus par commande et par heure) | oui |
+| `equipe_annulee` | `notifications_equipe` | commande annulée par le client depuis son suivi | oui |
 | `rappel_retrait` | client | Cron : prête depuis plus de `delai_retrait_jours / 2` jours, une seule fois | oui |
 | `alerte_dispo` | inscrit liste d'attente | livre redevenu réservable (lots de 50 par passage du Cron) | oui |
 | `code_client` | client | demande de code | non (immédiat) |
@@ -639,3 +640,6 @@ généré et son hachage remplace `jeton_hash` de l'alerte. Le lien et l'en-têt
 - 2026-12-06, réglages publics et de la gestion (`ReglagesPublics`, `Reglages`, donc `catalogue`, `reglages`, `reglages/publics`) : l'objet `taxes` (`prix_taxes_incluses`, `lignes`) est retiré. Raison : aucune taxe sur la librairie (décision de l'église) ; l'objet affirmait des prix « taxes incluses » et aucun des deux fronts ne le lisait. Un champ `taxes` envoyé à `reglages/enregistrer` reste ignoré. Les commandes, le panier et le résumé de la comptabilité gardent `taxes: []` et `taxes_cents: 0`, comme le dit l'entrée du 2026-12-05.
 - 2026-12-06, `GET messages` : `fils[].commande.client` reçoit `prenom` (ajout) = `client_prenom` de la commande, `null` s'il est vide (client anonymisé). `client` reste `null` pour une commande sans client. Raison : le front de la gestion s'adresse au client par son prénom.
 - 2026-12-06, `GET /librairie/<slug>` : un livre inconnu ou non publié reçoit `librairie-introuvable.html` (phrase et lien vers le catalogue), `404.html` si cette page n'est pas construite ; statut `404`, mêmes en-têtes que la fiche, `X-Robots-Tag: noindex`.
+- 2026-12-07, série et tome (ajouts) : `collection` et `tome` dans `caisse` (livres), `stock`, `commandes/detail` et le suivi client (`lignes`), `receptions/detail` (`lignes`), `tableau` (`meilleurs`, `stock_faible`, `a_paraitre`) et `compta/resume` (`par_livre`). Les exports `lignes` et `stock`, le journal d'activité et les courriels (reçus, commande prête, « Prévenez-moi ») écrivent « Titre (Série, tome N) ». Raison : plusieurs tomes d'une même série portent le même titre.
+- 2026-12-07, courriel `annulee` : la phrase du remboursement dit le moyen (« par virement Interac », « en argent comptant », « sur votre carte », « par chèque »), lu dans le paramètre `rembourse_mode` mis en file par `commandes/annuler`.
+- 2026-12-07, `livres/dupliquer` : la copie n'a pas d'ISBN (un code-barres désigne un seul livre). `livres/enregistrer` avertit (`avertissements`) si l'ISBN est déjà celui d'un autre livre, sans bloquer.

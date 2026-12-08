@@ -44,7 +44,7 @@ final class Paiements
     {
         $session = $this->caisseOuverte(true);
         if ($session === null) {
-            throw ErreurHttp::conflit("La caisse n'est pas ouverte. Ouvrez la caisse pour enregistrer un paiement en comptant.", 'caisse_fermee');
+            throw ErreurHttp::conflit("La caisse n'est pas ouverte : l'argent comptant passe toujours par la caisse.", 'caisse_fermee');
         }
 
         return (int) $session['id'];

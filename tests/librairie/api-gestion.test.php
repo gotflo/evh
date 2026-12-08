@@ -453,22 +453,27 @@ $corpsLivre = static fn (string $titre, int $prix, array $autres = []): array =>
 $r = $gest->post('livres/enregistrer', $corpsLivre('Le livre A', 2000));
 $livreA = $r['json']['livre'] ?? [];
 verifier($r['statut'] === 201 && ($livreA['statut'] ?? '') === 'publie' && ($livreA['stock_physique'] ?? -1) === 0, 'livre créé : 201, publié, stock 0');
-$livreB = $gest->post('livres/enregistrer', $corpsLivre('Le livre B', 1500))['json']['livre'] ?? [];
-$livreC = $gest->post('livres/enregistrer', $corpsLivre('Le livre C', 1000, ['precommande_ouverte' => false]))['json']['livre'] ?? [];
+$livreB = $gest->post('livres/enregistrer', $corpsLivre('Le livre B', 1500, ['isbn' => '978-2-07-036822-8']))['json']['livre'] ?? [];
+verifier(($livreB['isbn'] ?? null) === '9782070368228', 'ISBN enregistré à la création, tirets retirés', $livreB['isbn'] ?? 'absent');
+$r = $gest->post('livres/enregistrer', $corpsLivre('Le livre C', 1000, ['precommande_ouverte' => false, 'isbn' => '9782070368228']));
+$livreC = $r['json']['livre'] ?? [];
+verifier(str_contains(implode(' ', $r['json']['avertissements'] ?? []), 'ISBN'), 'ISBN déjà pris par un autre livre : avertissement', $r['json']['avertissements'] ?? []);
 $A = (int) ($livreA['id'] ?? 0);
 $B = (int) ($livreB['id'] ?? 0);
 $C = (int) ($livreC['id'] ?? 0);
 verifier($A > 0 && $B > 0 && $C > 0, 'trois livres créés');
 
-$corpsB = $corpsLivre('Le livre B', 1500, ['id' => $B, 'version' => (int) ($livreB['version'] ?? 0), 'description' => 'Un beau livre.']);
+$corpsB = $corpsLivre('Le livre B', 1500, ['id' => $B, 'version' => (int) ($livreB['version'] ?? 0), 'description' => 'Un beau livre.', 'isbn' => '9780306406157']);
 $r = $gest->post('livres/enregistrer', $corpsB);
 verifier($r['statut'] === 200 && ($r['json']['livre']['version'] ?? 0) === (int) $livreB['version'] + 1, 'modification : 200, version suivante');
+verifier(($r['json']['livre']['isbn'] ?? null) === '9780306406157', 'ISBN modifié enregistré', $r['json']['livre']['isbn'] ?? 'absent');
 $r = $gest->post('livres/enregistrer', $corpsB);
 verifier($r['statut'] === 409 && code($r) === 'version', 'version périmée : 409 « version »');
 
 $r = $gest->post('livres/dupliquer', ['id' => $B]);
 $copie = $r['json']['livre'] ?? [];
 verifier($r['statut'] === 201 && ($copie['statut'] ?? '') === 'brouillon' && ($copie['stock_physique'] ?? -1) === 0 && ($copie['id'] ?? $B) !== $B, 'duplication : 201, brouillon sans stock');
+verifier(array_key_exists('isbn', $copie) && $copie['isbn'] === null && ($corpsB['isbn'] ?? null) !== null, "duplication : l'ISBN n'est pas recopié (un code-barres par livre)", $copie['isbn'] ?? 'absent');
 $r = $gest->post('livres/statut', ['ids' => [(int) ($copie['id'] ?? 0)], 'statut' => 'archive']);
 verifier($r['statut'] === 200 && ($r['json']['modifies'] ?? 0) === 1, 'changement de statut groupé');
 verifier($gest->post('livres/vedette', ['id' => $A])['statut'] === 200 && (int) livreBase($A)['vedette'] === 1, 'livre du moment');
@@ -488,10 +493,10 @@ $r = $gest->post('livres/couverture/retirer', ['id' => $A]);
 verifier($r['statut'] === 200 && estNul($r['json'], 'livre.couverture'), 'couverture retirée', $r);
 
 $csv = $temporaire . '/import.csv';
-file_put_contents($csv, "\xEF\xBB\xBFTitre;Auteur;Catégorie;Prix;Colonne inconnue\r\n"
-    . "Le chemin de la foi;Marc Nouveau;Vie chrétienne;12,50;x\r\n"
-    . ";Sans titre;Vie chrétienne;5;\r\n"
-    . "Livre sans catégorie connue;Marc Nouveau;Romans;8;\r\n");
+file_put_contents($csv, "\xEF\xBB\xBFTitre;Auteur;Catégorie;ISBN;Prix;Colonne inconnue\r\n"
+    . "Le chemin de la foi;Marc Nouveau;Vie chrétienne;0-306-40615-2;12,50;x\r\n"
+    . ";Sans titre;Vie chrétienne;;5;\r\n"
+    . "Livre sans catégorie connue;Marc Nouveau;Romans;;8;\r\n");
 $r = $gest->multipart('livres/import/apercu', [], ['fichier' => [$csv, 'text/csv', 'import.csv']]);
 $lignesImport = $r['json']['lignes'] ?? [];
 verifier($r['statut'] === 200 && count($lignesImport) === 3, 'aperçu de l\'import : trois lignes lues');
@@ -501,6 +506,7 @@ $corpsImport = ['cle_idempotence' => Securite::uuid(), 'lignes' => [$lignesImpor
 $r = $gest->post('livres/import/valider', $corpsImport);
 $importe = $base->ligne("SELECT l.*, a.nom AS auteur FROM lib_livres l LEFT JOIN lib_auteurs a ON a.id = l.auteur_id WHERE l.titre = 'Le chemin de la foi'");
 verifier($r['statut'] === 200 && ($r['json']['crees'] ?? 0) === 1 && $importe !== null && $importe['statut'] === 'brouillon' && (int) $importe['prix_cents'] === 1250 && $importe['auteur'] === 'Marc Nouveau', 'import validé : brouillon à 12,50 $, auteur créé');
+verifier(($importe['isbn'] ?? null) === '0306406152', "import : l'ISBN du fichier est enregistré", $importe['isbn'] ?? 'absent');
 $r = $gest->post('livres/import/valider', $corpsImport);
 verifier($r['statut'] === 200 && (int) $base->valeur("SELECT COUNT(*) FROM lib_livres WHERE titre = 'Le chemin de la foi'") === 1, 'import rejoué avec la même clé : aucun doublon');
 $r = $gest->post('livres/import/valider', ['cle_idempotence' => Securite::uuid(), 'lignes' => [($lignesImport[1]['donnees'] ?? [])]]);
@@ -806,12 +812,25 @@ $r = $gest->post('commandes/retour', ['cle_idempotence' => Securite::uuid(), 'id
 verifier($r['statut'] === 200 && (int) livreBase($B)['stock_physique'] === 7 && (int) $base->valeur("SELECT COALESCE(SUM(quantite), 0) FROM lib_ventes WHERE commande_id = ? AND type = 'retour'", [$idVente2]) === -1, 'retour d\'un exemplaire remis en stock');
 
 $idT4 = (int) $t4['id'];
-$annulerT4 = static fn (Navigateur $nav, ?array $remboursement) => $nav->post('commandes/annuler', array_filter(['cle_idempotence' => Securite::uuid(), 'id' => $idT4, 'version' => versionCommande($idT4), 'motif' => 'Le client ne peut plus venir.', 'notifier' => false, 'remboursement' => $remboursement], static fn ($v) => $v !== null));
+$annulerT4 = static fn (Navigateur $nav, ?array $remboursement) => $nav->post('commandes/annuler', array_filter(['cle_idempotence' => Securite::uuid(), 'id' => $idT4, 'version' => versionCommande($idT4), 'motif' => 'Le client ne peut plus venir.', 'notifier' => true, 'remboursement' => $remboursement], static fn ($v) => $v !== null));
 verifier($annulerT4($vendeur, null)['statut'] === 403, 'annuler une commande payée : 403 pour le vendeur');
 $r = $annulerT4($gest, ['mode' => 'interac', 'montant_cents' => 1000]);
 verifier($r['statut'] === 422 && isset($r['json']['erreurs']['remboursement']), 'remboursement différent du dû : 422');
 $r = $annulerT4($gest, ['mode' => 'interac', 'montant_cents' => 1500]);
 verifier($r['statut'] === 200 && ($r['json']['commande']['statut'] ?? '') === Commandes::ANNULEE && (int) $base->valeur("SELECT COUNT(*) FROM lib_paiements WHERE commande_id = ? AND type = 'remboursement'", [$idT4]) === 1, 'annulation avec remboursement de l\'acompte');
+$avisAnnulation = null;
+for ($essai = 0; $essai < 40 && $avisAnnulation === null; $essai++) {
+    foreach (courrielsPour($prenoms['Denis']) as $resume) {
+        if (str_contains((string) ($resume['Subject'] ?? ''), 'est annulée')) {
+            $avisAnnulation = mailpit('GET', '/api/v1/message/' . $resume['ID']);
+            break;
+        }
+    }
+    if ($avisAnnulation === null) {
+        usleep(200000);
+    }
+}
+verifier(str_contains((string) ($avisAnnulation['Text'] ?? ''), 'Nous vous remboursons 15,00 $ par virement Interac.'), "courriel d'annulation : montant et moyen du remboursement", $avisAnnulation['Text'] ?? null);
 
 $paiementT3 = (int) $base->valeur("SELECT id FROM lib_paiements WHERE commande_id = ? AND type = 'encaissement'", [$idT3]);
 $r = $comptable->post('commandes/paiement/annuler', ['cle_idempotence' => Securite::uuid(), 'paiement_id' => $paiementT3, 'motif' => 'Virement saisi deux fois.']);

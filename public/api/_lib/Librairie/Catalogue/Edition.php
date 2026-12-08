@@ -20,7 +20,7 @@ final class Edition
     public const STATUTS = ['brouillon', 'publie', 'archive'];
     public const PRIX_MAX = 500000;
 
-    /** Colonnes recopiées par la duplication. */
+    /** Colonnes reprises telles quelles à la création, à la modification et (sauf l'ISBN) à la duplication. */
     private const COPIABLES = [
         'sous_titre', 'auteur_id', 'categorie_id', 'collection', 'tome', 'editeur', 'isbn', 'pages', 'langue', 'format',
         'date_sortie', 'description', 'prix_cents', 'prix_barre_cents', 'cout_moyen_cents', 'seuil_alerte', 'suivi_stock',
@@ -278,7 +278,7 @@ final class Edition
     public function creer(array $d, int $utilisateurId, string $action = 'livre.creer'): array
     {
         $base = $this->ctx->base();
-        $avertissements = $this->avertissements($d['titre'], $d['auteur_id'], null);
+        $avertissements = $this->avertissements($d['titre'], $d['auteur_id'], null, $d['isbn'] ?? null);
 
         $id = $base->transaction(function () use ($base, $d, $utilisateurId, $action): int {
             $maintenant = Horloge::maintenant();
@@ -319,7 +319,7 @@ final class Edition
     {
         $base = $this->ctx->base();
         $id = (int) $d['id'];
-        $avertissements = $this->avertissements($d['titre'], $d['auteur_id'], $id);
+        $avertissements = $this->avertissements($d['titre'], $d['auteur_id'], $id, $d['isbn'] ?? null);
 
         $base->transaction(function () use ($base, $d, $id, $utilisateurId, $couts): void {
             $livre = $this->ctx->catalogue()->livresParIds([$id], true)[$id] ?? throw ErreurHttp::introuvable('Ce livre est introuvable.');
@@ -438,7 +438,8 @@ final class Edition
     public function dupliquer(int $id, int $utilisateurId): int
     {
         $livre = $this->ctx->catalogue()->livre($id) ?? throw ErreurHttp::introuvable('Ce livre est introuvable.');
-        $donnees = array_intersect_key($livre, array_flip(self::COPIABLES));
+        // Sans l'ISBN : chaque livre a le sien, et la caisse retrouve un livre par son code-barres.
+        $donnees = array_intersect_key($livre, array_flip(array_diff(self::COPIABLES, ['isbn'])));
         $donnees['titre'] = mb_substr($livre['titre'] . ' (copie)', 0, 200);
         $donnees['statut'] = 'brouillon';
         $donnees['vedette'] = false;
@@ -493,12 +494,21 @@ final class Edition
     // ---------------------------------------------------------------- aides
 
     /** @return list<string> */
-    private function avertissements(string $titre, ?int $auteurId, ?int $sauf): array
+    private function avertissements(string $titre, ?int $auteurId, ?int $sauf, ?string $isbn = null): array
     {
-        return array_map(
+        $avertissements = array_map(
             static fn (array $d) => 'Un livre au titre proche existe déjà : « ' . $d['titre'] . ' ».',
             $this->doublons($titre, $auteurId, $sauf)
         );
+        // Deux livres au même ISBN : le code-barres lu en caisse ne saurait pas lequel vendre.
+        if ($isbn !== null && $isbn !== '') {
+            $autre = $this->ctx->base()->valeur('SELECT titre FROM lib_livres WHERE isbn = ? AND id <> ? ORDER BY id LIMIT 1', [$isbn, $sauf ?? 0]);
+            if ($autre !== null) {
+                $avertissements[] = 'Ce numéro ISBN est déjà celui de « ' . $autre . ' ». Vérifiez-le : en caisse, le code-barres doit désigner un seul livre.';
+            }
+        }
+
+        return $avertissements;
     }
 
     private function slugPris(string $slug, ?int $sauf): bool

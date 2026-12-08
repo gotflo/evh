@@ -26,6 +26,7 @@ final class TexteJournal
     ];
 
     private const STATUTS_LIVRE = ['brouillon' => 'brouillon', 'publie' => 'publié', 'archive' => 'archivé'];
+    private const MODES = ['comptant' => 'comptant', 'carte' => 'carte', 'interac' => 'virement Interac', 'cheque' => 'chèque', 'autre' => 'autre moyen'];
 
     private const EXPORTS = [
         'ventes' => 'des ventes', 'lignes' => 'des lignes vendues', 'paiements' => 'des paiements',
@@ -123,7 +124,7 @@ final class TexteJournal
             'commande.attribution' => 'Stock attribué à la commande ' . $commande . ' (' . $livreDetail . ')',
             'commande.desallocation' => 'Réservation retirée de la commande ' . $commande . ' (' . $livreDetail . ')',
             'paiement.enregistrer' => (($d['type'] ?? '') === 'remboursement' ? 'Remboursement' : 'Encaissement')
-                . ($montant !== null ? ' de ' . $montant : '') . (isset($d['mode']) ? ' (' . $d['mode'] . ')' : '') . ' sur la commande ' . $commande,
+                . ($montant !== null ? ' de ' . $montant : '') . (isset($d['mode']) ? ' (' . (self::MODES[$d['mode']] ?? $d['mode']) . ')' : '') . ' sur la commande ' . $commande,
             'paiement.annuler' => 'Paiement annulé sur la commande ' . $commande,
             'stock.reception' => 'Réception de livres enregistrée' . (isset($d['lignes']) ? ' (' . (int) $d['lignes'] . ' titre' . ((int) $d['lignes'] > 1 ? 's' : '') . ')' : ''),
             'stock.ajuster' => 'Stock de « ' . $livre . ' » ajusté (' . (self::MOUVEMENTS[$d['type'] ?? ''] ?? 'correction') . ', ' . self::signe((int) ($d['quantite'] ?? 0)) . ')',
@@ -214,7 +215,10 @@ final class TexteJournal
         }
         $requetes = [
             'commande' => 'SELECT id, reference AS nom FROM lib_commandes WHERE id IN (%s)',
-            'livre' => 'SELECT id, titre AS nom FROM lib_livres WHERE id IN (%s)',
+            // Série et tome à la suite du titre, comme ailleurs dans la gestion.
+            'livre' => "SELECT id, CASE WHEN TRIM(COALESCE(collection, '')) = '' THEN titre
+                                ELSE CONCAT(titre, ' (', TRIM(collection), IF(tome > 0, CONCAT(', tome ', tome), ''), ')') END AS nom
+                          FROM lib_livres WHERE id IN (%s)",
             'utilisateur' => 'SELECT id, nom FROM lib_utilisateurs WHERE id IN (%s)',
         ];
         foreach ($requetes as $type => $sql) {

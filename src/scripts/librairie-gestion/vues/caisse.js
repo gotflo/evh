@@ -33,7 +33,7 @@ import {
 import { composantPaiement } from './caisse-paiement.js';
 import { quantiteur } from './commande-nouvelle.js';
 import {
-  champRecherche, nomComplet, nomLibrairie, contactLibrairie, chargeurUnique, estAnnulation,
+  champRecherche, nomComplet, nomLibrairie, contactLibrairie, chargeurUnique, estAnnulation, titreAvecSerie,
 } from './partage.js';
 
 /**
@@ -186,7 +186,7 @@ export function monter(conteneur, { params }) {
                 h('span', { class: 'g-liste-item-titre' }, dateHeure(s.fermee_le)),
                 h('span', { class: 'g-liste-item-sous' }, `${pluriel(s.nb_ventes || 0, 'vente')}, ${prix(s.ventes_cents || 0)}, fermée par ${s.fermee_par || 'inconnu'}`)),
               h('span', { class: ['g-liste-item-valeur', s.ecart_cents < 0 && 'g-rouge', s.ecart_cents > 0 && 'g-orange-texte'] }, s.ecart_cents === 0 ? 'Compte juste' : `Écart ${prix(s.ecart_cents)}`)))),
-            pagination(reponse.pagination, chargerPage, { unite: 'sessions' }),
+            pagination(reponse.pagination, chargerPage, { unite: 'clôture' }),
           ]
           : h('p', { class: 'g-secondaire' }, 'Aucune clôture pour le moment.'));
       } catch (erreur) {
@@ -366,7 +366,7 @@ export function monter(conteneur, { params }) {
       const cle = normaliser(filtre);
       if (!cle) return livres;
       const isbn = normaliserIsbn(filtre);
-      return livres.filter((l) => normaliser(`${l.titre} ${l.auteur || ''}`).includes(cle) || (isbn.length >= 4 && normaliserIsbn(l.isbn).includes(isbn)));
+      return livres.filter((l) => normaliser(`${titreAvecSerie(l)} ${l.auteur || ''}`).includes(cle) || (isbn.length >= 4 && normaliserIsbn(l.isbn).includes(isbn)));
     }
 
     function ajouterParIsbn(code) {
@@ -384,7 +384,7 @@ export function monter(conteneur, { params }) {
       const ligne = panier.lignes.find((l) => l.livre_id === livre.id);
       const dejaPris = ligne?.quantite ?? 0;
       if (dejaPris + 1 > maximum(livre)) {
-        toast('Plus d\'exemplaire disponible', { type: 'attention', texte: `« ${livre.titre} » : ${maximum(livre)} au total.` });
+        toast('Plus d\'exemplaire disponible', { type: 'attention', texte: `« ${titreAvecSerie(livre)} » : ${maximum(livre)} au total.` });
         return;
       }
       if (ligne) ligne.quantite += 1;
@@ -435,17 +435,17 @@ export function monter(conteneur, { params }) {
       const restant = maximum(l) - pris;
       const epuise = Boolean(l.suivi_stock) && restant <= 0;
       const bloque = venteEnSuspens();
-      const signature = JSON.stringify([l.titre, l.auteur, l.prix_cents, l.couverture, l.suivi_stock, restant, pris, bloque]);
+      const signature = JSON.stringify([titreAvecSerie(l), l.auteur, l.prix_cents, l.couverture, l.suivi_stock, restant, pris, bloque]);
       if (element.dataset.signature === signature) return element;
       element.dataset.signature = signature;
       element.className = ['g-tuile', epuise && 'est-epuise', pris && 'est-dans-panier'].filter(Boolean).join(' ');
       element.disabled = epuise || bloque;
       const stock = l.suivi_stock ? (epuise ? 'épuisé' : `${restant} en stock`) : null;
-      element.setAttribute('aria-label', [l.titre, prix(l.prix_cents), stock, pris ? `${pris} dans le panier` : null].filter(Boolean).join(', '));
+      element.setAttribute('aria-label', [titreAvecSerie(l), prix(l.prix_cents), stock, pris ? `${pris} dans le panier` : null].filter(Boolean).join(', '));
       remplacer(element,
         couvertureMini(l.couverture, l.titre, { taille: 'moyenne' }),
         h('span', { class: 'g-tuile-textes' },
-          h('span', { class: 'g-tuile-titre' }, l.titre),
+          h('span', { class: 'g-tuile-titre' }, titreAvecSerie(l)),
           h('span', { class: 'g-tuile-auteur' }, l.auteur || ''),
           h('span', { class: 'g-tuile-bas' },
             h('strong', { class: 'g-nombre' }, prix(l.prix_cents)),
@@ -501,7 +501,7 @@ export function monter(conteneur, { params }) {
           return h('div', { class: 'g-panier-ligne' },
             couvertureMini(livre.couverture, livre.titre),
             h('div', { class: 'g-panier-ligne-textes' },
-              h('p', { class: 'g-livre-cellule-titre' }, livre.titre),
+              h('p', { class: 'g-livre-cellule-titre' }, titreAvecSerie(livre)),
               h('p', { class: 'g-livre-cellule-auteur' },
                 `${prix(pu)} l'unité`,
                 modifie ? h('span', { class: 'g-pastille g-p-or g-marge-g' }, 'prix changé') : null,
@@ -512,7 +512,7 @@ export function monter(conteneur, { params }) {
                 if (n <= 0) panier.lignes = panier.lignes.filter((l) => l !== ligne);
                 else ligne.quantite = n;
                 changement();
-              }, livre.titre),
+              }, titreAvecSerie(livre)),
             h('span', { class: 'g-fort g-nombre g-panier-ligne-total' }, prix(pu * ligne.quantite)));
         }));
       }
@@ -544,7 +544,7 @@ export function monter(conteneur, { params }) {
     function changerPrix(ligne, livre) {
       modaleFormulaire({
         titre: 'Changer le prix pour cette vente',
-        sousTitre: `${livre.titre}, prix habituel ${prix(livre.prix_cents)}`,
+        sousTitre: `${titreAvecSerie(livre)}, prix habituel ${prix(livre.prix_cents)}`,
         ok: 'Appliquer',
         taille: 'petite',
         champs: [
@@ -1041,9 +1041,9 @@ export function monter(conteneur, { params }) {
             h('p', { class: 'g-groupe-titre' }, 'À remettre maintenant'),
             h('ul', { class: 'g-lignes-commande' }, aRemettre.map((l) => h('li', { class: 'g-ligne-commande' },
               couvertureMini(l.couverture, l.titre),
-              h('div', { class: 'g-ligne-commande-textes' }, h('p', { class: 'g-livre-cellule-titre' }, l.titre), h('p', { class: 'g-livre-cellule-auteur' }, l.auteur || '')),
+              h('div', { class: 'g-ligne-commande-textes' }, h('p', { class: 'g-livre-cellule-titre' }, titreAvecSerie(l)), h('p', { class: 'g-livre-cellule-auteur' }, l.auteur || '')),
               h('span', { class: 'g-fort' }, `x ${l.quantite_allouee ?? l.pretes}`)))),
-            enAttente.length ? bandeau(`${pluriel(enAttente.reduce((t, l) => t + l.en_attente, 0), 'livre reste', 'livres restent')} en attente : ${enAttente.map((l) => l.titre).join(', ')}. Ils seront remis plus tard.`, { type: 'info' }) : null,
+            enAttente.length ? bandeau(`${pluriel(enAttente.reduce((t, l) => t + l.en_attente, 0), 'livre reste', 'livres restent')} en attente : ${enAttente.map((l) => titreAvecSerie(l)).join(', ')}. Ils seront remis plus tard.`, { type: 'info' }) : null,
             h('dl', { class: 'g-definitions g-ticket-totaux' },
               h('dt', {}, 'Total de la commande'), h('dd', {}, prix(c.total_cents)),
               h('dt', {}, 'Déjà payé'), h('dd', {}, prix(c.paye_cents)),
@@ -1105,12 +1105,15 @@ export function monter(conteneur, { params }) {
       remplacer(zoneSession, carte({
         titre: 'Bilan de la session',
         aide: `Ouverte le ${dateHeure(s.ouverte_le)} par ${s.ouverte_par || 'un membre de l\'équipe'}.`,
-        corps: h('dl', { class: 'g-definitions' },
-          h('dt', {}, 'Ventes'), h('dd', {}, `${prix(s.ventes_cents || 0)} (${pluriel(s.nb_ventes || 0, 'vente')})`),
-          Object.keys(MODE_PAIEMENT).map((m) => (enc[m] ? [h('dt', {}, `Encaissé, ${minusculeInitiale(MODE_PAIEMENT[m])}`), h('dd', {}, prix(enc[m]))] : null)),
-          h('dt', { class: 'g-total' }, 'Comptant attendu dans la boîte'), h('dd', { class: 'g-total' }, prix(s.comptant_attendu_cents || 0))),
-      }), h('p', { class: 'g-aide-calcul' },
-        `Fond de caisse ${prix(s.fond_initial_cents || 0)} + comptant encaissé ${prix(enc.comptant || 0)}${s.rembourse_comptant_cents ? ` - comptant remboursé ${prix(s.rembourse_comptant_cents)}` : ''}.`));
+        corps: [
+          h('dl', { class: 'g-definitions' },
+            h('dt', {}, 'Ventes'), h('dd', {}, `${prix(s.ventes_cents || 0)} (${pluriel(s.nb_ventes || 0, 'vente')})`),
+            Object.keys(MODE_PAIEMENT).map((m) => (enc[m] ? [h('dt', {}, `Encaissé, ${minusculeInitiale(MODE_PAIEMENT[m])}`), h('dd', {}, prix(enc[m]))] : null)),
+            h('dt', { class: 'g-total' }, 'Comptant attendu dans la boîte'), h('dd', { class: 'g-total' }, prix(s.comptant_attendu_cents || 0))),
+          h('p', { class: 'g-aide-calcul' },
+            `Fond de caisse ${prix(s.fond_initial_cents || 0)} + comptant encaissé ${prix(enc.comptant || 0)}${s.rembourse_comptant_cents ? ` - comptant remboursé ${prix(s.rembourse_comptant_cents)}` : ''}.`),
+        ],
+      }));
     }
 
     const boutonOk = bouton('Fermer la caisse', { type: 'primaire', soumettre: true, icone: 'cadenas' });

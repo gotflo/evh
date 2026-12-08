@@ -79,7 +79,7 @@ export function monter(conteneur, { params }) {
           etat.q ? bouton('Effacer la recherche', { onClick: () => majParams({ q: null, page: null }) }) : null,
         ),
       }),
-      donnees?.pagination ? h('div', { class: 'g-carte-pied' }, pagination(donnees.pagination, (n) => majParams({ page: n }), { unite: 'clients' })) : null);
+      donnees?.pagination ? h('div', { class: 'g-carte-pied' }, pagination(donnees.pagination, (n) => majParams({ page: n }), { unite: 'client' })) : null);
   }
 
   async function recharger({ silencieux = false } = {}) {

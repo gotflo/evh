@@ -72,7 +72,7 @@ final class Alertes
             'cree_le' => $maintenant,
             'expire_le' => Horloge::decale(self::DUREE_CONFIRMATION),
         ]);
-        $this->ctx->courriels()->envoyerApresReponse('alerte_confirmation', $courriel, ['jeton' => $jeton, 'titre' => (string) $livre['titre']]);
+        $this->ctx->courriels()->envoyerApresReponse('alerte_confirmation', $courriel, ['jeton' => $jeton, 'titre' => (string) $livre['titre'], 'collection' => $livre['collection'], 'tome' => $livre['tome']]);
 
         return false;
     }

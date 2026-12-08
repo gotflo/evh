@@ -187,6 +187,8 @@ final class Caisse
             'id' => (int) $l['id'],
             'titre' => $l['titre'],
             'auteur' => $l['auteur_nom'],
+            'collection' => $l['collection'],
+            'tome' => $l['tome'] === null ? null : (int) $l['tome'],
             'isbn' => $l['isbn'],
             'prix_cents' => (int) $l['prix_cents'],
             'disponible' => Catalogue::disponible($l),
@@ -527,7 +529,7 @@ final class Caisse
     private function exigerCaisseOuverte(): int
     {
         $session = $this->ctx->paiements()->caisseOuverte(true)
-            ?? throw ErreurHttp::conflit("La caisse n'est pas ouverte. Ouvrez la caisse pour vendre ou remettre une commande.", 'caisse_fermee');
+            ?? throw ErreurHttp::conflit("La caisse n'est pas ouverte : les ventes et les remises de commandes passent par la caisse.", 'caisse_fermee');
 
         return (int) $session['id'];
     }
