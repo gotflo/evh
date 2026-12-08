@@ -313,7 +313,7 @@ final class Gabarits
             ['texte', 'Petit rappel : votre commande ' . $c['reference'] . ' est prête depuis le ' . self::date((string) $c['prete_le']) . '. Elle vous attend :'],
             ['encadre', 'Où la récupérer', $this->retrait($c)],
             ['texte', $this->phrasePaiement($c)],
-            ['texte', 'Si vous ne pouvez pas passer bientôt, écrivez-nous : nous trouverons une solution ensemble.'],
+            ['texte', 'Si vous ne pouvez pas passer bientôt, écrivez-nous' . $this->ouAppelez() . ' : nous trouverons une solution ensemble.'],
             ['bouton', $this->lienSuivi($c), 'Voir ma commande'],
             ['signature'],
         ];
@@ -333,7 +333,7 @@ final class Gabarits
             ['texte', 'Sans nouvelles de vous d\'ici là, nous annulerons la commande et remettrons les livres en vente pour d\'autres lecteurs.'],
             ['encadre', 'Où la récupérer', $this->retrait($c)],
             ['texte', $this->phrasePaiement($c)],
-            ['texte', 'Vous ne pouvez pas venir d\'ici là, ou vous voulez la garder plus longtemps ? Répondez simplement à ce courriel : nous trouverons une solution ensemble.'],
+            ['texte', 'Vous ne pouvez pas venir d\'ici là, ou vous voulez la garder plus longtemps ? Répondez simplement à ce courriel' . $this->ouAppelez() . ' : nous trouverons une solution ensemble.'],
             ['bouton', $this->lienSuivi($c), 'Voir ma commande'],
             ['signature'],
         ];
@@ -572,9 +572,15 @@ final class Gabarits
 
     private function question(): string
     {
+        return 'Une question ? Répondez simplement à ce courriel' . $this->ouAppelez() . '.';
+    }
+
+    /** « ou appelez-nous au ... » quand la librairie a un téléphone de contact. */
+    private function ouAppelez(): string
+    {
         $telephone = $this->ctx->reglages()->valeur('contact')['telephone'] ?? null;
 
-        return 'Une question ? Répondez simplement à ce courriel' . ($telephone ? ' ou appelez-nous au ' . $telephone : '') . '.';
+        return $telephone ? ' ou appelez-nous au ' . $telephone : '';
     }
 
     /** @return list<string> */

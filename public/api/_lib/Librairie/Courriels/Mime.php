@@ -90,7 +90,34 @@ final class Mime
             $garder[] = $ligne;
         }
 
-        return trim(preg_replace("/\n{3,}/", "\n\n", implode("\n", $garder)) ?? '');
+        return trim(preg_replace("/\n{3,}/", "\n\n", implode("\n", self::recoudre($garder))) ?? '');
+    }
+
+    /**
+     * Recoud les lignes coupées par la messagerie : Gmail coupe le texte brut
+     * vers 76 caractères, le format « flowed » laisse une espace en fin de
+     * ligne. Un retour à la ligne voulu (ligne courte, liste) est gardé.
+     *
+     * @param list<string> $lignes
+     * @return list<string>
+     */
+    private static function recoudre(array $lignes): array
+    {
+        $sortie = [];
+        foreach ($lignes as $ligne) {
+            $i = array_key_last($sortie);
+            $precedente = $i === null ? '' : $sortie[$i];
+            $longueur = mb_strlen(rtrim($precedente));
+            $coupee = str_ends_with($precedente, ' ') || ($longueur >= 60 && $longueur <= 80);
+            if ($i !== null && $coupee && trim($precedente) !== '' && trim($ligne) !== ''
+                && !preg_match('/^\s*([-*•]|\d{1,2}[.)])\s/u', $ligne)) {
+                $sortie[$i] = rtrim($precedente) . ' ' . ltrim($ligne);
+                continue;
+            }
+            $sortie[] = $ligne;
+        }
+
+        return $sortie;
     }
 
     // ---------------------------------------------------------------- en-têtes

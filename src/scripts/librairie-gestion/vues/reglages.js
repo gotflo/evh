@@ -82,7 +82,7 @@ export function monter(conteneur) {
     const boutonAnnuler = bouton('Annuler les changements', { type: 'fantome', onClick: annulerChangements });
     const etatBarre = h('p', { class: 'g-secondaire' }, r.modifie_le ? `Enregistré le ${dateHeure(r.modifie_le)}` : '');
 
-    const formulaire = h('form', { class: 'g-form g-pile', novalidate: true },
+    const formulaire = h('form', { class: 'g-form g-pile g-reglages', novalidate: true },
       zoneMessage(),
       zoneAlerte,
 
@@ -170,7 +170,7 @@ export function monter(conteneur) {
         titre: 'Courriels de l\'équipe',
         aide: 'Les personnes cochées reçoivent les courriels de la librairie à l\'adresse de leur compte : nouvelles commandes, messages des clients, virements à vérifier, résumé du matin. Une ou deux personnes suffisent. Chaque courriel a ses boutons pour agir en un clic.',
         corps: [
-          h('fieldset', { class: 'g-champ' },
+          h('fieldset', { class: 'g-champ g-cases-pile' },
             h('legend', { class: 'g-champ-libelle' }, 'Qui reçoit les courriels'),
             membres.length
               ? membres.map((m) => caseACocher({ libelle: membreTexte(m), nom: `avertir_${m.id}`, coche: avertis.has(m.id) }))
@@ -179,7 +179,7 @@ export function monter(conteneur) {
           champ({
             libelle: 'Autres adresses', nom: 'notifications_equipe', type: 'textarea', rangees: 2, valeur: (r.notifications_equipe || []).join('\n'), aide: 'Pour quelqu\'un qui n\'a pas de compte. Une adresse par ligne.',
           }),
-          h('fieldset', { class: 'g-champ' },
+          h('fieldset', { class: 'g-champ g-cases-pile' },
             h('legend', { class: 'g-champ-libelle' }, 'Qui reçoit le bilan du mois'),
             membres.filter((m) => m.compta).map((m) => caseACocher({ libelle: membreTexte(m), nom: `bilan_${m.id}`, coche: bilan.has(m.id) })),
             h('p', { class: 'g-champ-aide' }, 'Personne de coché : le bilan part aux comptables de l\'équipe.'),

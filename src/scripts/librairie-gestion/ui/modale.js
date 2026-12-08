@@ -61,7 +61,11 @@ export function ouvrirModale({
 
   document.body.append(dialogue);
   dialogue.showModal();
-  const cible = zoneCorps.querySelector('[autofocus], input:not([type=hidden]):not([disabled]), select, textarea');
+  let cible = zoneCorps.querySelector('[autofocus], input:not([type=hidden]):not([disabled]), select, textarea');
+  // Groupe de choix (segments) : le focus va au choix coché, comme au clavier.
+  if (cible?.type === 'radio' && cible.name) {
+    cible = zoneCorps.querySelector(`input[type=radio][name="${CSS.escape(cible.name)}"]:checked`) || cible;
+  }
   if (cible) cible.focus();
 
   return {

@@ -549,6 +549,8 @@ function afficherConfirmation({ reponse, client, paiement }) {
   }
 
   const attente = (commande.lignes ?? []).some((l) => l.en_attente > 0);
+  // Tous les livres en stock et « prête toute seule » : rien à attendre.
+  const prete = commande.statut === 'prete';
   const retrait = commande.retrait;
   const modes = listeModes(reglages?.paiement?.sur_place?.modes);
   const paiementInterac = (commande.paiement_prevu ?? paiement) === 'interac';
@@ -566,10 +568,14 @@ function afficherConfirmation({ reponse, client, paiement }) {
       h('section', { class: 'lib-carte-verre' },
         h('h3', { class: 'lib-carte-titre', text: 'La suite' }),
         h('ol', { class: 'lib-suite' },
-          h('li', { text: 'Nous préparons votre commande.' }),
-          h('li', { text: attente
-            ? 'Certains livres ne sont pas encore arrivés : ils vous sont réservés et nous vous écrivons dès leur arrivée.'
-            : 'Nous vous écrivons dès qu\'elle est prête.' }),
+          prete
+            ? h('li', { text: 'Tous vos livres sont en stock : votre commande est déjà prête, ils vous sont réservés.' })
+            : [
+              h('li', { text: 'Nous préparons votre commande.' }),
+              h('li', { text: attente
+                ? 'Certains livres ne sont pas encore arrivés : ils vous sont réservés et nous vous écrivons dès leur arrivée.'
+                : 'Nous vous écrivons dès qu\'elle est prête.' }),
+            ],
           h('li', {}, 'Vous la récupérez : ', h('strong', { text: retrait?.libelle ?? '' }), retrait?.details ? `, ${retrait.details}` : '', '.'))),
       h('section', { class: 'lib-carte-verre' },
         h('h3', { class: 'lib-carte-titre', text: 'Paiement' }),

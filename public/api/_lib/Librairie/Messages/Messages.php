@@ -54,7 +54,8 @@ final class Messages
             ]);
             $this->ctx->commandes()->toucher($commandeId);
 
-            // Un seul courriel à l'équipe par commande et par heure.
+            // Un seul courriel à l'équipe par commande et par heure, tant que
+            // l'équipe n'a pas répondu (sa réponse remet le compteur à zéro).
             $dernier = $commande['equipe_message_le'];
             if ($dernier === null || $dernier < Horloge::decale('-1 hour')) {
                 $adresses = $this->ctx->reglages()->destinatairesEquipe();
@@ -87,6 +88,8 @@ final class Messages
                 'cree_le' => Horloge::maintenant(),
             ]);
             $this->ctx->commandes()->toucher($commandeId);
+            // L'équipe a répondu : le prochain message du client la prévient de nouveau.
+            $base->executer('UPDATE lib_commandes SET equipe_message_le = NULL WHERE id = ?', [$commandeId]);
             if ($notifier && $commande['client_courriel'] !== null) {
                 $this->ctx->courriels()->mettreEnFile('message', (string) $commande['client_courriel'], ['commande_id' => $commandeId], ['message_id' => $id]);
             }

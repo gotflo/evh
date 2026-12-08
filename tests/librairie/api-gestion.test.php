@@ -1551,6 +1551,11 @@ $citations = [
     "Thanks!\n\nOn Mon, Dec 7, 2026 at 10:12 AM Librairie <librairie@exemple.test>\nwrote:\n> Hello" => 'Thanks!',
     "Parfait.\n\nDe : Librairie <librairie@exemple.test>\nEnvoyé : 7 décembre 2026 10:12\nÀ : Moi\nObjet : Commande" => 'Parfait.',
     "Je passe demain.\n\n-----Message d'origine-----\nDe : Librairie" => 'Je passe demain.',
+    // Texte coupé par Gmail vers 76 caractères : recousu ; lignes courtes et listes gardées.
+    "Bonjour, finalement ma soeur viendra chercher mes livres dimanche. Elle\ns'appelle Grace. Merci beaucoup.\n\nMerci\nFidèle"
+        => "Bonjour, finalement ma soeur viendra chercher mes livres dimanche. Elle s'appelle Grace. Merci beaucoup.\n\nMerci\nFidèle",
+    "Je voudrais aussi ajouter ces deux livres a ma commande, si c'est possible :\n- Insatisfait\n- Oint et consacre"
+        => "Je voudrais aussi ajouter ces deux livres a ma commande, si c'est possible :\n- Insatisfait\n- Oint et consacre",
 ];
 $malLues = array_filter($citations, static fn (string $attendu, string $texte) => Mime::sansCitation($texte) !== $attendu, ARRAY_FILTER_USE_BOTH);
 verifier($malLues === [], 'citations retirées : Gmail en français et en anglais (attribution coupée), Outlook, message d\'origine', array_map(static fn ($t) => Mime::sansCitation($t), array_keys($malLues)));
@@ -1569,14 +1574,41 @@ $idCourriel = '<' . (string) ($m['MessageID'] ?? '') . '>';
 verifier($m !== null && $boite->commandeCitee($idCourriel) === $idB, 'courriel de commande : identifiant signé, reconnu dans la réponse', $idCourriel);
 verifier($boite->commandeCitee('<lib.c' . $idB . '.000000000000.ab12@vasesdhonneurchicoutimi.org>') === null, 'identifiant à la signature fausse : ignoré');
 
-$brutCourriel = static function (string $de, string $sujet, string $texte, array $entetes = []): string {
+// Signatures DKIM d'essai (clé lue dans un fichier au lieu du DNS) : Interac et le domaine des membres.
+$optionsCle = ['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA];
+$cnf = dirname(PHP_BINARY) . '/extras/ssl/openssl.cnf';
+if (is_file($cnf)) {
+    $optionsCle['config'] = $cnf;
+}
+$cleDkim = openssl_pkey_new($optionsCle);
+$publique = (string) preg_replace('/-----[^-]+-----|\s+/', '', (string) openssl_pkey_get_details($cleDkim)['key']);
+file_put_contents($temporaire . '/dkim.json', json_encode([
+    'essai._domainkey.interac.ca' => 'v=DKIM1; k=rsa; p=' . $publique,
+    'essai._domainkey.gestion-essai.test' => 'v=DKIM1; k=rsa; p=' . $publique,
+]));
+putenv('LIBRAIRIE_DKIM_ESSAI=' . $temporaire . '/dkim.json');
+
+$brutCourriel = static function (string $de, string $sujet, string $texte, array $entetes = [], ?string $signerPour = null) use ($cleDkim): string {
     $lignes = ['From: ' . $de, 'To: librairie@vasesdhonneurchicoutimi.org', 'Subject: ' . mb_encode_mimeheader($sujet, 'UTF-8', 'B'), 'Date: ' . date(DATE_RFC2822),
         'Message-ID: <' . bin2hex(random_bytes(8)) . '@essai.test>', 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: 8bit'];
     foreach ($entetes as $nom => $valeur) {
         $lignes[] = $nom . ': ' . $valeur;
     }
+    $corps = str_replace("\n", "\r\n", $texte) . "\r\n";
+    $signature = '';
+    if ($signerPour !== null) {
+        $valeur = 'v=1; a=rsa-sha256; c=relaxed/relaxed; d=' . $signerPour . '; s=essai; h=from:to:subject:date:message-id'
+            . '; bh=' . base64_encode(hash('sha256', Dkim::corpsRelaxed($corps), true)) . '; b=';
+        $donnees = '';
+        foreach (array_slice($lignes, 0, 5) as $ligne) {
+            $donnees .= Dkim::enteteRelaxed($ligne);
+        }
+        $donnees .= rtrim(Dkim::enteteRelaxed('DKIM-Signature: ' . $valeur), "\r\n");
+        openssl_sign($donnees, $signe, $cleDkim, OPENSSL_ALGO_SHA256);
+        $signature = 'DKIM-Signature: ' . $valeur . base64_encode($signe) . "\r\n";
+    }
 
-    return implode("\r\n", $lignes) . "\r\n\r\n" . str_replace("\n", "\r\n", $texte) . "\r\n";
+    return $signature . implode("\r\n", $lignes) . "\r\n\r\n" . $corps;
 };
 $citation = "\n\nLe lun. 7 déc. 2026, à 10 h 12, Librairie Vases d'Honneur <librairie@vasesdhonneurchicoutimi.org> a écrit :\n> Bonjour Berthe,\n> Votre commande est bien reçue.";
 $deBerthe = 'Berthe Auto <' . adresse('berthe') . '>';
@@ -1588,9 +1620,14 @@ $dernier = $base->ligne('SELECT auteur, utilisateur_id, texte FROM lib_messages 
 verifier(($dernier['auteur'] ?? '') === 'client' && ($dernier['texte'] ?? '') === 'Merci beaucoup, je passe samedi matin.' && $nbEquipe() > $avant,
     'seul le texte du client est gardé (sans la citation) et l\'équipe est prévenue', $dernier);
 verifier($boite->traiter($brut1) === 'deja_vu', 'même courriel relevé deux fois : rangé une seule fois');
+$nbMessages = static fn (): int => (int) $base->valeur('SELECT COUNT(*) FROM lib_messages WHERE commande_id = ?', [$idB]);
+$avant = $nbMessages();
+$imite = $brutCourriel('Gestionnaire <' . adresse('gestionnaire') . '>', 'Re: Nouvelle commande ' . $cB['reference'], 'C\'est gratuit pour vous.', ['In-Reply-To' => $idCourriel]);
+verifier($boite->traiter($imite) === 'transfere' && $nbMessages() === $avant,
+    'adresse d\'un membre sans signature DKIM de son domaine : rien n\'est envoyé au client, l\'équipe reçoit le courriel');
 $brut2 = $brutCourriel('Gestionnaire <' . adresse('gestionnaire') . '>', 'Re: Nouvelle commande ' . $cB['reference'],
-    "Bonjour Berthe, vos livres vous attendent au comptoir.\n\nEnvoyé de mon iPhone" . $citation, ['In-Reply-To' => $idCourriel]);
-verifier($boite->traiter($brut2) === 'reponse_equipe', 'réponse d\'un membre depuis sa propre messagerie : envoyée au client comme message de la librairie');
+    "Bonjour Berthe, vos livres vous attendent au comptoir.\n\nEnvoyé de mon iPhone" . $citation, ['In-Reply-To' => $idCourriel], 'gestion-essai.test');
+verifier($boite->traiter($brut2) === 'reponse_equipe', 'réponse d\'un membre depuis sa propre messagerie (signée) : envoyée au client comme message de la librairie');
 $dernier = $base->ligne('SELECT auteur, utilisateur_id, texte FROM lib_messages WHERE commande_id = ? ORDER BY id DESC LIMIT 1', [$idB]);
 $ctx->executerTachesApresReponse();
 $m = attendreSujet(adresse('berthe'), '/^Message de la librairie/u');
@@ -1604,22 +1641,18 @@ $avant = $nbTransferes();
 $brut4 = $brutCourriel('Inconnu <inconnu@exemple.test>', 'Question', 'Avez-vous la Bible en gros caractères ?', ['In-Reply-To' => '<lib.c' . $idB . '.000000000000.ab12@vasesdhonneurchicoutimi.org>']);
 verifier($boite->traiter($brut4) === 'transfere' && $nbTransferes() === $avant + count($destinataires), 'courriel d\'une autre personne (signature fausse) : transmis aux membres avertis');
 $brut5 = $brutCourriel($deBerthe, 'Question sur ' . $cB['reference'], 'Puis-je ajouter un deuxième exemplaire ?');
+$avant = $nbEquipe();
 verifier($boite->traiter($brut5) === 'reponse_client', 'nouveau courriel du client avec son numéro de commande : rangé dans sa commande');
+verifier($nbEquipe() > $avant, 'le client écrit après la réponse de l\'équipe : l\'équipe est prévenue de nouveau');
+$avant = $nbEquipe();
+verifier($boite->traiter($brutCourriel($deBerthe, 'Re: ' . $cB['reference'], 'Et aussi un marque-page, si possible.')) === 'reponse_client' && $nbEquipe() === $avant,
+    'deuxième message du client sans réponse entre les deux : pas de deuxième courriel à l\'équipe');
 $brut6 = $brutCourriel($deBerthe, 'Réponse automatique : absente', 'Je suis absente jusqu\'au 15.', ['Auto-Submitted' => 'auto-replied']);
 verifier($boite->traiter($brut6) === 'automatique', 'réponse automatique : ignorée');
 verifier($boite->traiter($brutCourriel('Gestionnaire <' . adresse('gestionnaire') . '>', 'Re: Ce matin à la librairie', 'Bien reçu.')) === 'ignore', 'réponse d\'un membre au résumé : rien à ranger');
 verifier($boite->traiter($brutCourriel('Librairie <' . $adresseBoite . '>', 'Copie', 'Essai')) === 'ignore', 'courriel de la librairie elle-même : ignoré');
 
 // Avis Interac par la boîte : authentifié par une signature DKIM (clé d'essai au lieu du DNS).
-$optionsCle = ['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA];
-$cnf = dirname(PHP_BINARY) . '/extras/ssl/openssl.cnf';
-if (is_file($cnf)) {
-    $optionsCle['config'] = $cnf;
-}
-$cleDkim = openssl_pkey_new($optionsCle);
-$publique = (string) preg_replace('/-----[^-]+-----|\s+/', '', (string) openssl_pkey_get_details($cleDkim)['key']);
-file_put_contents($temporaire . '/dkim.json', json_encode(['essai._domainkey.interac.ca' => 'v=DKIM1; k=rsa; p=' . $publique]));
-putenv('LIBRAIRIE_DKIM_ESSAI=' . $temporaire . '/dkim.json');
 $avisInterac = static function (string $message, string $reference, bool $signer, ?callable $alterer = null) use ($texteInterac, $cleDkim): string {
     $lignes = [
         'From: Interac <notify@payments.interac.ca>',

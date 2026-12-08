@@ -202,7 +202,11 @@ final class Boite
 
         if ($commande !== null && $texte !== '') {
             if ($membre !== null) {
-                if (Permissions::a((string) $membre['role'], 'commandes.gerer') && $commande['statut'] !== Commandes::ANNULEE) {
+                // Parler au client au nom de la librairie : seulement si le courriel
+                // vient vraiment de la messagerie du membre (signature DKIM de son
+                // domaine). Une adresse imitée est seulement transmise à l'équipe.
+                if (Permissions::a((string) $membre['role'], 'commandes.gerer') && $commande['statut'] !== Commandes::ANNULEE
+                    && $this->authentifie($brut, $de)) {
                     $this->ctx->messages()->ajouterEquipe((int) $commande['id'], (int) $membre['id'], $texte, $commande['client_courriel'] !== null, true);
 
                     return 'reponse_equipe';
@@ -276,6 +280,20 @@ final class Boite
         }
 
         return $destinataires === [] ? 'ignore' : 'transfere';
+    }
+
+    /** Le courriel porte une signature DKIM valide du domaine de l'adresse (ou d'un domaine parent). */
+    private function authentifie(string $brut, string $adresse): bool
+    {
+        $domaine = mb_strtolower(substr((string) strrchr($adresse, '@'), 1));
+        foreach ($this->dkim()->domainesValides($brut) as $signe) {
+            $signe = mb_strtolower($signe);
+            if ($domaine !== '' && ($domaine === $signe || str_ends_with($domaine, '.' . $signe))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function dkim(): Dkim
