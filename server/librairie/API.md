@@ -280,9 +280,13 @@ Validation : prénom et nom 1 à 80 caractères, courriel valide (254 max),
 téléphone sans lettres (chiffres, espaces, `+()-.`) : Canada et États-Unis
 10 chiffres (un 1 ou +1 devant est retiré, indicatif et central ne
 commencent ni par 0 ni par 1), enregistré `418 555-0100` ; autre pays `+`
-(ou `00`, `011`) et 8 à 15 chiffres, enregistré `+33 6 12 34 56 78`. Même
-règle partout (`Validateur::telephone`, page : `commun/telephone.js`) ; la
-recherche de la gestion retrouve un numéro tapé sans espaces. 1 à 20 lignes, livre_id distincts, quantité 1 à
+(ou `00`, `011`) et 8 à 15 chiffres, enregistré `+33 6 12 34 56 78` ; un
+numéro qui commence par 0 sans `+` est refusé avec un message qui invite à
+ajouter l'indicatif du pays. Même règle partout (`Validateur::telephone`,
+page : `commun/telephone.js`) ; la page reconnaît aussi la province ou le
+pays (`commun/telephone-pays.js`), l'affiche sous le champ et écrit le
+numéro à la façon du pays, en retirant le 0 du pays (+33 06 devient +33 6).
+La recherche de la gestion retrouve un numéro tapé sans espaces. 1 à 20 lignes, livre_id distincts, quantité 1 à
 `limite_par_commande`, note 500 max, `retrait` et `paiement_prevu` parmi les
 réglages actifs, `cle_idempotence` UUID v4. Boutique fermée : `409`
 `{"code":"fermee"}`. Livre devenu non réservable ou quantité impossible :

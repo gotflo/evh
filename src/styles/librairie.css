@@ -1355,6 +1355,10 @@ body.lib-sans-defilement { overflow: hidden; }
 
 .lib-facultatif { font-weight: 400; color: var(--text-soft); }
 
+/* Téléphone : pays ou province reconnus, sous le champ. */
+.lib-champ-aide.tel-lieu { margin: 0.4rem 0 0; color: var(--lib-vert); }
+.tel-lieu[hidden] { display: none; }
+
 .lib-champ-aide {
   display: flex;
   flex-wrap: wrap;

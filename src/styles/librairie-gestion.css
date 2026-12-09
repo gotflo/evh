@@ -858,6 +858,9 @@ a.g-kpi:hover { border-color: var(--g-bord-fort); }
 .g-champ-libelle { font-size: 0.88rem; font-weight: 600; color: var(--g-texte); }
 .g-facultatif { font-weight: 400; color: var(--g-texte-pale); }
 .g-champ-aide { font-size: 0.82rem; color: var(--g-texte-doux); line-height: 1.45; }
+/* Téléphone : pays ou province reconnus, sous le champ. */
+.g-champ-aide.tel-lieu { color: var(--g-vert); }
+.tel-lieu[hidden] { display: none; }
 .g-champ-erreur { font-size: 0.84rem; font-weight: 500; color: var(--g-rouge); }
 .g-champ-erreur:empty { display: none; }
 

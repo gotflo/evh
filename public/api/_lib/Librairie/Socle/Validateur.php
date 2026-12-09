@@ -228,6 +228,9 @@ final class Validateur
         }
 
         $national = str_starts_with($reste, '1') ? substr($reste, 1) : $reste;
+        if ($prefixe === '' && str_starts_with($national, '0')) {
+            return ['erreur' => "Ce numéro ne ressemble pas à un numéro d'ici. S'il est d'un autre pays, ajoutez + et l'indicatif du pays devant (exemple : +33 pour la France, +225 pour la Côte d'Ivoire)."];
+        }
         $longueur = strlen($national);
         if ($longueur < 10) {
             return ['erreur' => 'Il manque des chiffres : le numéro en compte 10, indicatif régional compris (exemple : 418 555-0123).'];
