@@ -36,15 +36,21 @@ export function pastillePaiement(statut) {
 /** Phrase qui dit simplement où en est la commande et ce qui va suivre. */
 export function phraseStatut(commande) {
   const lieu = commande.retrait?.libelle ? ` ${commande.retrait.libelle}.` : '';
+  const dejaRemis = (commande.lignes ?? []).some((l) => l.quantite_remise > 0);
   switch (commande.statut) {
     case 'recue':
       return 'Nous avons bien reçu votre commande. Nous la préparons et nous vous écrirons dès qu\'elle sera prête.';
     case 'en_attente_stock':
-      return commande.partie_prete
-        ? `Une partie de votre commande est prête : vous pouvez déjà la récupérer.${lieu ? ` Retrait :${lieu}` : ''} Le reste vous attendra à son arrivée.`
+      if (commande.partie_prete) {
+        return `Une partie de votre commande est prête : vous pouvez déjà la récupérer.${lieu ? ` Retrait :${lieu}` : ''} Le reste vous attendra à son arrivée.`;
+      }
+      return dejaRemis
+        ? 'Vous avez déjà reçu une partie de vos livres. Le reste n\'est pas encore arrivé : nous vous écrirons dès que tout sera là.'
         : 'Un livre de votre commande n\'est pas encore arrivé. Nous vous écrirons dès que tout sera là.';
     case 'prete':
-      return `Votre commande est prête, elle vous attend.${lieu ? ` Retrait :${lieu}` : ''}`;
+      return dejaRemis
+        ? `Le reste de votre commande est prêt, il vous attend.${lieu ? ` Retrait :${lieu}` : ''}`
+        : `Votre commande est prête, elle vous attend.${lieu ? ` Retrait :${lieu}` : ''}`;
     case 'remise':
       return 'Vos livres vous ont été remis. Bonne lecture.';
     case 'annulee':
@@ -56,18 +62,33 @@ export function phraseStatut(commande) {
 
 function etapes(commande) {
   const liste = commande.etapes ?? [];
-  const derniere = liste.reduce((index, etape, i) => (etape.fait ? i : index), -1);
+  // Étape atteinte la plus avancée, même « en partie » (une partie prête ou remise).
+  const derniere = liste.reduce((index, etape, i) => (etape.fait || etape.partiel ? i : index), -1);
   return h('ol', { class: 'lib-etapes' }, liste.map((etape, i) => {
-    const etat = etape.cle === 'annulee' ? 'annulee' : etape.fait ? (i === derniere ? 'courante' : 'faite') : 'avenir';
-    return h('li', { class: ['lib-etape', `lib-etape--${etat}`], 'aria-current': etat === 'courante' ? 'step' : null },
+    const etat = etape.cle === 'annulee' ? 'annulee'
+      : etape.fait ? (i === derniere ? 'courante' : 'faite')
+        : etape.partiel ? 'partielle' : 'avenir';
+    return h('li', { class: ['lib-etape', `lib-etape--${etat}`], 'aria-current': i === derniere && etape.cle !== 'annulee' ? 'step' : null },
       h('span', { class: 'lib-etape-marque', 'aria-hidden': 'true' },
-        etape.fait ? icone(etape.cle === 'annulee' ? 'fermer' : 'coche', { taille: 14 }) : null),
+        etape.fait || etape.partiel ? icone(etape.cle === 'annulee' ? 'fermer' : 'coche', { taille: 14 }) : null),
       h('span', { class: 'lib-etape-texte' },
         h('span', { class: 'lib-etape-nom', text: etape.libelle }),
         etape.date
           ? h('time', { class: 'lib-etape-date', datetime: etape.date, text: `${dateCourte(etape.date)}, ${heure(etape.date)}` })
-          : h('span', { class: 'lib-etape-date', text: etape.fait ? '' : 'À venir' })));
+          : h('span', { class: 'lib-etape-date', text: etape.fait || etape.partiel ? '' : 'À venir' })));
   }));
+}
+
+/** Ce qui s'est passé, du plus récent au plus ancien (paiement, livre arrivé, remis...). */
+function nouvelles(commande) {
+  const liste = commande.historique ?? [];
+  // Une seule nouvelle (« Commande reçue ») : les étapes la disent déjà.
+  if (liste.length < 2) return null;
+  return h('section', { class: 'lib-cmd-nouvelles', 'aria-labelledby': 'lib-cmd-nouvelles-titre' },
+    h('h3', { class: 'lib-cmd-nouvelles-titre', id: 'lib-cmd-nouvelles-titre', text: 'Les nouvelles de votre commande' }),
+    h('ol', { class: 'lib-cmd-nouvelles-liste' }, liste.map((n) => h('li', { class: 'lib-cmd-nouvelle' },
+      n.date ? h('time', { class: 'lib-cmd-nouvelle-date', datetime: n.date, text: `${dateCourte(n.date)}, ${heure(n.date)}` }) : null,
+      h('span', { class: 'lib-cmd-nouvelle-texte', text: n.texte })))));
 }
 
 /** État d'une ligne en mots : remis, prêt ou réservé, en attente, annulé. */
@@ -251,6 +272,7 @@ export function creerVueCommande({ envoyerMessage, annuler, recommander }) {
       h('h2', { class: 'lib-carte-titre', id: 'lib-cmd-etat-titre' }, icone('horloge', { taille: 20 }), 'Où en est votre commande'),
       h('p', { class: 'lib-cmd-phrase', tabindex: '-1', text: phraseStatut(commande) }),
       etapes(commande),
+      nouvelles(commande),
       retrait(commande));
 
     remplacer(livres,

@@ -2310,6 +2310,9 @@ a.lib-cmd-ligne-titre { padding-block: 0.7rem; margin-block: -0.7rem; }
 .lib-etape--faite .lib-etape-marque,
 .lib-etape--courante .lib-etape-marque { border-color: var(--accent); background: var(--accent); color: var(--bg-end); }
 .lib-etape--courante .lib-etape-marque { box-shadow: 0 0 0 6px rgba(240, 196, 25, 0.18); }
+/* En partie : une partie prête ou remise, le reste attend. */
+.lib-etape--partielle .lib-etape-marque { border-color: var(--accent); background: rgba(240, 196, 25, 0.16); color: var(--accent); }
+.lib-etape--partielle[aria-current] .lib-etape-marque { box-shadow: 0 0 0 6px rgba(240, 196, 25, 0.18); }
 .lib-etape--annulee .lib-etape-marque { border-color: var(--lib-corail); background: var(--lib-corail); color: var(--bg-end); }
 
 .lib-etape-texte { display: flex; flex-direction: column; gap: 0.1rem; padding-top: 0.2rem; min-width: 0; }
@@ -2340,10 +2343,33 @@ a.lib-cmd-ligne-titre { padding-block: 0.7rem; margin-block: -0.7rem; }
   }
   .lib-etape:first-child::before { display: none; }
   .lib-etape--faite::before,
-  .lib-etape--courante::before { background: rgba(240, 196, 25, 0.6); }
+  .lib-etape--courante::before,
+  .lib-etape--partielle::before { background: rgba(240, 196, 25, 0.6); }
   .lib-etape--annulee::before { background: rgba(255, 165, 150, 0.5); }
   .lib-etape-texte { align-items: center; padding-top: 0; }
 }
+
+/* Nouvelles de la commande : ce qui s'est passé, plus récent d'abord. */
+.lib-cmd-nouvelles {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--lib-ligne);
+}
+
+.lib-cmd-nouvelles-titre { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.8rem; }
+.lib-cmd-nouvelles-liste { list-style: none; display: grid; gap: 0.75rem; }
+
+.lib-cmd-nouvelle {
+  display: grid;
+  gap: 0.15rem;
+  padding-left: 0.9rem;
+  border-left: 2px solid rgba(255, 255, 255, 0.14);
+}
+
+.lib-cmd-nouvelle:first-child { border-left-color: var(--accent); }
+.lib-cmd-nouvelle-date { font-size: 0.8rem; color: var(--text-soft); }
+.lib-cmd-nouvelle-texte { line-height: 1.5; color: var(--text-muted); overflow-wrap: anywhere; }
+.lib-cmd-nouvelle:first-child .lib-cmd-nouvelle-texte { color: var(--text); }
 
 .lib-cmd-retrait {
   display: flex;

@@ -192,10 +192,15 @@ contact = coordonnées de l'église.
   "statut_paiement": "partielle",
   "partie_prete": true,
   "etapes": [
-    {"cle": "recue", "libelle": "Reçue", "date": "2026-12-01T10:12:00-05:00", "fait": true},
-    {"cle": "en_attente_stock", "libelle": "En attente du livre", "date": "2026-12-01T10:12:00-05:00", "fait": true},
-    {"cle": "prete", "libelle": "Prête à récupérer", "date": null, "fait": false},
-    {"cle": "remise", "libelle": "Remise", "date": null, "fait": false}
+    {"cle": "recue", "libelle": "Reçue", "date": "2026-12-01T10:12:00-05:00", "fait": true, "partiel": false},
+    {"cle": "en_attente_stock", "libelle": "En attente du livre", "date": "2026-12-01T10:12:00-05:00", "fait": true, "partiel": false},
+    {"cle": "prete", "libelle": "En partie prête", "date": "2026-12-02T09:00:00-05:00", "fait": false, "partiel": true},
+    {"cle": "remise", "libelle": "Remise", "date": null, "fait": false, "partiel": false}
+  ],
+  "historique": [
+    {"date": "2026-12-02T09:00:00-05:00", "texte": "Une partie de votre commande est prête : vous pouvez déjà la récupérer."},
+    {"date": "2026-12-02T08:55:00-05:00", "texte": "Paiement reçu : 20,00 $ par virement Interac."},
+    {"date": "2026-12-01T10:12:00-05:00", "texte": "Commande reçue. Certains livres n'étaient pas encore en stock : ils vous seront réservés dès leur arrivée."}
   ],
   "lignes": [
     {"id": 81, "livre_id": 12, "slug": "devenir-un-porteur-de-gloire", "titre": "Devenir un porteur de Gloire", "collection": null, "tome": null, "auteur": "Apôtre Mohammed Sanogo", "couverture": {"petite": "...", "couleur": "#2b3a55", "ratio": 0.667}, "quantite": 2, "quantite_remise": 0, "quantite_annulee": 0, "pretes": 2, "en_attente": 0, "prix_unitaire_cents": 3000, "total_cents": 6000},
@@ -214,14 +219,21 @@ contact = coordonnées de l'église.
   "note_client": null,
   "messages": [{"id": 5, "auteur": "equipe", "nom": "La librairie", "texte": "Bonjour Marie, ...", "date": "2026-12-02T09:00:00-05:00"}],
   "annulable": false,
-  "client": {"prenom": "Marie", "nom": "Tremblay", "courriel": "marie@exemple.com", "telephone": "418 555-0000"},
+  "client": {"prenom": "Marie", "nom": "Tremblay", "courriel": "marie@exemple.com", "telephone": "418 555-0100"},
   "version": 4
 }
 ```
 
 - `etapes` : `recue` toujours ; `en_attente_stock` seulement si la commande a
   eu des quantités en attente ; `prete` ; `remise` ; si annulée, l'étape
-  `annulee` remplace les étapes non faites.
+  `annulee` remplace les étapes non faites. Tant que le reste attend, une
+  partie prête ou déjà remise donne `partiel: true` (`fait` reste `false`),
+  libellé « En partie prête » ou « En partie remise », daté de la dernière
+  préparation ou remise du journal.
+- `historique` : nouvelles datées, la plus récente d'abord, tirées du journal
+  (`commande.creer`, `commande.attribution`, `commande.preparer`,
+  `commande.remettre`, `commande.retour`, `commande.annuler`) et des paiements
+  actifs. Ni messages (ils ont leur fil) ni rien d'interne.
 - `pretes` = quantité allouée (prête à remettre si la commande est marquée prête).
 - `interac` vaut `null` si le paiement prévu n'est pas Interac, si Interac
   n'est pas actif ou si la commande est payée.
@@ -265,8 +277,12 @@ Corps de `commande` :
 ```
 
 Validation : prénom et nom 1 à 80 caractères, courriel valide (254 max),
-téléphone 10 à 20 caractères (chiffres, espaces, `+()-.`, au moins 10
-chiffres), 1 à 20 lignes, livre_id distincts, quantité 1 à
+téléphone sans lettres (chiffres, espaces, `+()-.`) : Canada et États-Unis
+10 chiffres (un 1 ou +1 devant est retiré, indicatif et central ne
+commencent ni par 0 ni par 1), enregistré `418 555-0100` ; autre pays `+`
+(ou `00`, `011`) et 8 à 15 chiffres, enregistré `+33 6 12 34 56 78`. Même
+règle partout (`Validateur::telephone`, page : `commun/telephone.js`) ; la
+recherche de la gestion retrouve un numéro tapé sans espaces. 1 à 20 lignes, livre_id distincts, quantité 1 à
 `limite_par_commande`, note 500 max, `retrait` et `paiement_prevu` parmi les
 réglages actifs, `cle_idempotence` UUID v4. Boutique fermée : `409`
 `{"code":"fermee"}`. Livre devenu non réservable ou quantité impossible :

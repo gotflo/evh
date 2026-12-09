@@ -17,6 +17,7 @@ import {
 } from './formulaires.js';
 import { initialiserPage, toast, remettreAuPanier } from './page-commune.js';
 import { noterConnexion } from './session-client.js';
+import { brancherTelephone, formaterTelephone } from './commun/telephone.js';
 
 const $ = (cle) => document.querySelector(`[data-lib="${cle}"]`);
 const CLE_CODE = 'evh-lib-code-demande';
@@ -256,7 +257,7 @@ function afficherClient() {
   $('courriel-connecte').textContent = client.courriel ?? '';
   document.getElementById('lib-pr-prenom').value = client.prenom ?? '';
   document.getElementById('lib-pr-nom').value = client.nom ?? '';
-  document.getElementById('lib-pr-telephone').value = client.telephone ?? '';
+  document.getElementById('lib-pr-telephone').value = formaterTelephone(client.telephone ?? '', { final: true });
   document.getElementById('lib-pr-courriel').value = client.courriel ?? '';
 }
 
@@ -518,6 +519,7 @@ function afficherAlertes() {
 
 const formProfil = $('form-profil');
 effacerEnTapant(formProfil);
+brancherTelephone(document.getElementById('lib-pr-telephone'));
 formProfil.addEventListener('submit', async (evenement) => {
   evenement.preventDefault();
   const prenom = document.getElementById('lib-pr-prenom');
@@ -528,7 +530,7 @@ formProfil.addEventListener('submit', async (evenement) => {
   const ok = verifierChamps([
     { champ: prenom, regle: verifier.prenom, normaliser: normaliserNom },
     { champ: nom, regle: verifier.nom, normaliser: normaliserNom },
-    { champ: telephone, regle: verifier.telephone },
+    { champ: telephone, regle: verifier.telephone, normaliser: (v) => formaterTelephone(v, { final: true }) },
   ]);
   if (!ok) return;
   const bouton = $('bouton-profil');

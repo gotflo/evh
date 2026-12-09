@@ -44,9 +44,15 @@ final class CommandesControleur extends ControleurGestion
         }
         if (($q = $this->recherche()) !== null) {
             $like = Base::like($q);
+            // Un numéro se retrouve quelle que soit sa forme (4185550123 ou 418 555-0123).
+            $chiffres = Base::chiffresRecherche($q);
             $conditions[] = "(c.reference LIKE ? OR c.client_courriel LIKE ? OR c.client_telephone LIKE ?
-                              OR CONCAT_WS(' ', c.client_prenom, c.client_nom) LIKE ? OR c.client_nom LIKE ?)";
+                              OR CONCAT_WS(' ', c.client_prenom, c.client_nom) LIKE ? OR c.client_nom LIKE ?"
+                . ($chiffres !== null ? " OR REGEXP_REPLACE(COALESCE(c.client_telephone, ''), '[^0-9]', '') LIKE ?" : '') . ')';
             array_push($params, $like, $like, $like, $like, $like);
+            if ($chiffres !== null) {
+                $params[] = '%' . $chiffres . '%';
+            }
         }
         if (($du = $this->dateParametre('du')) !== null) {
             $conditions[] = 'c.cree_le >= ?';

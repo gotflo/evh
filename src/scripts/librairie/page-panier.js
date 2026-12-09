@@ -18,6 +18,7 @@ import {
   verifier, verifierChamps, erreurChamp, effacerErreurs, effacerEnTapant, occuper, messageFormulaire, normaliserNom,
 } from './formulaires.js';
 import { lireCoordonnees, memoriserCoordonnees, oublierCoordonnees } from './coordonnees.js';
+import { brancherTelephone, formaterTelephone } from './commun/telephone.js';
 import { connexionProbable, noterConnexion } from './session-client.js';
 import { initialiserPage, annoncer } from './page-commune.js';
 
@@ -53,6 +54,7 @@ const champs = {
   piege: document.getElementById('lib-site-web'),
 };
 const formCoordonnees = $('form-coordonnees');
+brancherTelephone(champs.telephone);
 const formRetrait = $('form-retrait');
 const formVerification = $('form-verification');
 
@@ -261,7 +263,7 @@ function preremplir() {
   const memo = lireCoordonnees();
   if (memo) {
     for (const cle of ['prenom', 'nom', 'courriel', 'telephone']) {
-      if (!champs[cle].value) champs[cle].value = memo[cle];
+      if (!champs[cle].value) champs[cle].value = cle === 'telephone' ? formaterTelephone(memo[cle], { final: true }) : memo[cle];
     }
     champs.memoriser.checked = true;
     $('oublier').hidden = false;
@@ -302,7 +304,7 @@ formCoordonnees.addEventListener('submit', (evenement) => {
     { champ: champs.prenom, regle: verifier.prenom, normaliser: normaliserNom },
     { champ: champs.nom, regle: verifier.nom, normaliser: normaliserNom },
     { champ: champs.courriel, regle: verifier.courriel },
-    { champ: champs.telephone, regle: verifier.telephone },
+    { champ: champs.telephone, regle: verifier.telephone, normaliser: (v) => formaterTelephone(v, { final: true }) },
   ]);
   if (ok) montrerEtape('retrait');
 });

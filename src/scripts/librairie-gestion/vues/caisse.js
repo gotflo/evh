@@ -648,7 +648,7 @@ export function monter(conteneur, { params }) {
         champ({ libelle: 'Prénom', nom: 'prenom', autocomplete: 'off', longueurMax: 80, valeur: panier.client?.prenom }),
         champ({ libelle: 'Nom', nom: 'nom', autocomplete: 'off', longueurMax: 80, valeur: panier.client?.nom })),
       champ({ libelle: 'Courriel', nom: 'courriel', type: 'email', inputmode: 'email', autocomplete: 'off', longueurMax: 254, valeur: panier.client?.courriel }),
-      champ({ libelle: 'Téléphone', nom: 'telephone', type: 'tel', inputmode: 'tel', autocomplete: 'off', longueurMax: 20, valeur: panier.client?.telephone }),
+      champ({ libelle: 'Téléphone', nom: 'telephone', type: 'tel', inputmode: 'tel', autocomplete: 'off', longueurMax: 30, valeur: panier.client?.telephone }),
       caseACocher({ libelle: 'Envoyer le reçu par courriel', nom: 'envoyer_recu', coche: Boolean(panier.client?.courriel) }));
     formulaireClient.addEventListener('input', () => {
       const el = formulaireClient.elements;
@@ -884,7 +884,10 @@ export function monter(conteneur, { params }) {
       const cle = normaliser(filtre);
       const pretes = donnees.pretes || [];
       if (!cle) return pretes;
-      return pretes.filter((c) => normaliser(`${c.reference} ${nomComplet(c.client)} ${c.client?.telephone || ''} ${c.client?.courriel || ''}`).includes(cle));
+      // Un numéro se retrouve quelle que soit sa forme (4185550123 ou 418 555-0123).
+      const chiffres = /^[\d\s().+-]+$/.test(filtre.trim()) ? filtre.replace(/\D/g, '') : '';
+      return pretes.filter((c) => normaliser(`${c.reference} ${nomComplet(c.client)} ${c.client?.telephone || ''} ${c.client?.courriel || ''}`).includes(cle)
+        || (chiffres.length >= 3 && (c.client?.telephone || '').replace(/\D/g, '').includes(chiffres)));
     }
 
     async function chercherPartout(boutonEl) {

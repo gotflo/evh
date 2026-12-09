@@ -42,6 +42,7 @@ use Evh\Librairie\Socle\Horloge;
 use Evh\Librairie\Socle\Permissions;
 use Evh\Librairie\Socle\Requete;
 use Evh\Librairie\Socle\Securite;
+use Evh\Librairie\Socle\Validateur;
 
 /* ------------------------------------------------------------------ outils */
 
@@ -471,6 +472,24 @@ oublierTentatives();
 $marie = adresse('marie');
 $r = $visiteur->post($public('commande'), corpsCommande('pas-une-adresse', [['livre_id' => $enStock, 'quantite' => 1]], ['client' => ['prenom' => '', 'nom' => 'Essai', 'courriel' => 'x', 'telephone' => '12']]));
 verifier($r['statut'] === 422 && isset($r['json']['erreurs']['prenom'], $r['json']['erreurs']['courriel'], $r['json']['erreurs']['telephone']), 'champs invalides : 422 avec les clés prenom, courriel, telephone');
+$r = $visiteur->post($public('commande'), corpsCommande($marie, [['livre_id' => $enStock, 'quantite' => 1]], ['client' => ['prenom' => 'Marie', 'nom' => 'Essai', 'courriel' => $marie, 'telephone' => '418 555 O1OO']]));
+verifier($r['statut'] === 422 && ($r['json']['erreurs']['telephone'] ?? '') === 'Le numéro ne peut contenir que des chiffres.', 'téléphone avec des lettres : 422, message clair', $r);
+$formes = [
+    '4185550100' => '418 555-0100', '(418) 555-0100' => '418 555-0100', '418.555.0100' => '418 555-0100',
+    '1-418-555-0100' => '418 555-0100', '+1 418 555 0100' => '418 555-0100', '+33 6 12 34 56 78' => '+33 6 12 34 56 78',
+    '0033 6 12 34 56 78' => '+33 6 12 34 56 78', '011 225 07 07 07 07 07' => '+225 07 07 07 07 07',
+];
+$ecarts = [];
+foreach ($formes as $saisie => $attendu) {
+    $obtenu = Validateur::telephoneNormalise((string) $saisie)['telephone'] ?? null;
+    if ($obtenu !== $attendu) {
+        $ecarts[] = $saisie . ' => ' . var_export($obtenu, true);
+    }
+}
+verifier($ecarts === [], 'téléphone : formes courantes reconnues et écrites 418 555-0100 (ou +indicatif)', $ecarts);
+$refus = ['418 555 010', '418 555 01001', '018 555 0100', '418 155 0100', '+33 6 12', '418-555-0100 poste 2'];
+$acceptes = array_values(array_filter($refus, static fn (string $t) => !isset(Validateur::telephoneNormalise($t)['erreur'])));
+verifier($acceptes === [], 'téléphone : incomplet, trop long, indicatif impossible ou texte refusés', $acceptes);
 $r = $visiteur->post($public('commande'), corpsCommande($marie, [['livre_id' => $enStock, 'quantite' => 1]], ['client' => ['prenom' => 'Marie<b>', 'nom' => str_repeat('a', 61), 'courriel' => $marie, 'telephone' => '418 555-0100']]));
 verifier($r['statut'] === 422 && isset($r['json']['erreurs']['prenom'], $r['json']['erreurs']['nom']), 'prénom avec des signes ou nom de 61 lettres : 422 sur chaque champ');
 $avant = (int) $base->valeur('SELECT COUNT(*) FROM lib_commandes');
@@ -481,7 +500,7 @@ verifier((int) $base->valeur('SELECT COUNT(*) FROM lib_commandes') === $avant, '
 $poulsAvant = $visiteur->get($public('pouls'))['json']['stock'] ?? 0;
 $corps = corpsCommande($marie, [['livre_id' => $enStock, 'quantite' => 2], ['livre_id' => $precommande, 'quantite' => 1]], [
     'note' => 'Je passerai dimanche.',
-    'client' => ['prenom' => 'Marie-Ève', 'nom' => "O\u{2019}Neil", 'courriel' => $marie, 'telephone' => '418 555-0100'],
+    'client' => ['prenom' => 'Marie-Ève', 'nom' => "O\u{2019}Neil", 'courriel' => $marie, 'telephone' => '+1 (418) 555.0100'],
 ]);
 $r = $visiteur->post($public('commande'), $corps);
 $reference = (string) ($r['json']['reference'] ?? '');
@@ -492,6 +511,7 @@ verifier(($r['json']['commande']['statut'] ?? '') === 'en_attente_stock' && ($r[
 verifier($commande !== null && (int) $commande['taxes_cents'] === 0 && (int) $commande['total_cents'] === 5000 && ($r['json']['commande']['taxes'] ?? null) === [], 'aucune taxe en base ni dans la réponse');
 verifier($commande !== null && preg_match('/^[a-f0-9]{64}$/', (string) $commande['ip_hmac']) === 1, 'adresse IP gardée en HMAC seulement');
 verifier($commande !== null && $commande['client_prenom'] === 'Marie-Ève' && $commande['client_nom'] === "O'Neil", 'nom composé accepté, apostrophe courbe changée en apostrophe droite');
+verifier($commande !== null && $commande['client_telephone'] === '418 555-0100', 'téléphone +1 (418) 555.0100 enregistré sous la forme 418 555-0100', $commande['client_telephone'] ?? null);
 verifier((int) $base->valeur('SELECT stock_reserve FROM lib_livres WHERE id = ?', [$enStock]) === 2, 'stock réservé du livre en stock : 2');
 verifier(($visiteur->get($public('pouls'))['json']['stock'] ?? 0) > $poulsAvant, 'pouls : compteur du stock incrémenté');
 $courriel = attendreCourriel($marie);

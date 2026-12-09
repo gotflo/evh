@@ -158,7 +158,12 @@ final class Validateur
         return $courriel;
     }
 
-    /** Téléphone : 10 à 20 caractères (chiffres, espaces, + ( ) - .), au moins 10 chiffres. */
+    /**
+     * Téléphone, même règle que la page (commun/telephone.js). Canada et
+     * États-Unis : 10 chiffres (un 1 ou +1 devant est retiré), rendu sous la
+     * forme 418 555-0123. Ailleurs : + (ou 00, 011) et l'indicatif du pays,
+     * 8 à 15 chiffres, rendu +33 6 12 34 56 78 (espaces de la saisie gardées).
+     */
     public function telephone(string $chemin, bool $requis = true, ?string $cle = null): ?string
     {
         $cle ??= self::cle($chemin);
@@ -169,14 +174,75 @@ final class Validateur
             }
             return null;
         }
-        $telephone = is_string($valeur) ? trim(preg_replace('/\s+/u', ' ', $valeur) ?? '') : '';
-        $chiffres = preg_replace('/\D/', '', $telephone) ?? '';
-        if (!preg_match('/^[0-9 +().-]{10,20}$/', $telephone) || strlen($chiffres) < 10) {
-            $this->erreur($cle, "Ce numéro de téléphone n'est pas valide (10 chiffres au moins).");
+        $resultat = is_string($valeur) ? self::telephoneNormalise($valeur) : ['erreur' => 'Indiquez un numéro de téléphone.'];
+        if (isset($resultat['erreur'])) {
+            $this->erreur($cle, $resultat['erreur']);
             return null;
         }
 
-        return $telephone;
+        return $resultat['telephone'];
+    }
+
+    /**
+     * Numéro mis en forme, ou message d'erreur.
+     *
+     * @return array{telephone: string}|array{erreur: string}
+     */
+    public static function telephoneNormalise(string $valeur): array
+    {
+        $brut = trim(preg_replace('/\s+/u', ' ', $valeur) ?? '');
+        if ($brut === '') {
+            return ['erreur' => 'Indiquez un numéro de téléphone.'];
+        }
+        if (preg_match('/\p{L}/u', $brut) || !preg_match('/^[0-9 +().\-]+$/', $brut)) {
+            return ['erreur' => 'Le numéro ne peut contenir que des chiffres.'];
+        }
+        $chiffres = preg_replace('/\D/', '', $brut) ?? '';
+
+        // Préfixes de sortie vers l'étranger : + , 011 (Amérique du Nord), 00 (ailleurs).
+        $reste = $chiffres;
+        $prefixe = '';
+        if (str_starts_with($brut, '+')) {
+            $prefixe = '+';
+        } elseif (str_starts_with($chiffres, '011') && strlen($chiffres) > 3) {
+            $prefixe = '011';
+            $reste = substr($chiffres, 3);
+        } elseif (str_starts_with($chiffres, '00') && strlen($chiffres) > 2) {
+            $prefixe = '00';
+            $reste = substr($chiffres, 2);
+        }
+
+        if ($prefixe !== '' && !str_starts_with($reste, '1')) {
+            $longueur = strlen($reste);
+            if ($longueur < 8 || $longueur > 15 || str_starts_with($reste, '0')) {
+                return ['erreur' => "Ce numéro international ne semble pas complet : + puis l'indicatif du pays et le numéro (exemple : +33 6 12 34 56 78)."];
+            }
+            // Groupes de la personne gardés, sans le préfixe tapé (00 ou 011 deviennent +).
+            $groupes = trim(preg_replace('/\s+/', ' ', preg_replace('/[^\d ]/', ' ', $brut) ?? '') ?? '');
+            if ($prefixe !== '+') {
+                $groupes = (string) preg_replace('/^' . implode(' ?', str_split($prefixe)) . ' ?/', '', $groupes);
+            }
+            $forme = '+' . $groupes;
+
+            return ['telephone' => strlen($forme) <= 20 ? $forme : '+' . $reste];
+        }
+
+        $national = str_starts_with($reste, '1') ? substr($reste, 1) : $reste;
+        $longueur = strlen($national);
+        if ($longueur < 10) {
+            return ['erreur' => 'Il manque des chiffres : le numéro en compte 10, indicatif régional compris (exemple : 418 555-0123).'];
+        }
+        if ($longueur > 10) {
+            return ['erreur' => "Ce numéro a trop de chiffres. Pour un numéro hors du Canada et des États-Unis, commencez par + et l'indicatif du pays."];
+        }
+        if (preg_match('/^[01]/', $national)) {
+            return ['erreur' => "Vérifiez les 3 premiers chiffres : un indicatif régional ne commence pas par 0 ni par 1 (exemple : 418 ou 581). Pour un numéro d'un autre pays, commencez par + et l'indicatif du pays."];
+        }
+        if (preg_match('/^\d{3}[01]/', $national)) {
+            return ['erreur' => "Vérifiez les chiffres après l'indicatif régional : ils ne commencent pas par 0 ni par 1."];
+        }
+
+        return ['telephone' => substr($national, 0, 3) . ' ' . substr($national, 3, 3) . '-' . substr($national, 6)];
     }
 
     public function uuid(string $chemin, ?string $cle = null): ?string

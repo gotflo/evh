@@ -220,6 +220,20 @@ final class Base
         return '%' . addcslashes($texte, '\\%_') . '%';
     }
 
+    /**
+     * Chiffres d'une recherche qui ressemble à un numéro de téléphone
+     * (chiffres, espaces, + ( ) - .), au moins 3 ; sinon null.
+     */
+    public static function chiffresRecherche(string $texte): ?string
+    {
+        if (!preg_match('/^[\d\s().+\-]+$/', $texte)) {
+            return null;
+        }
+        $chiffres = preg_replace('/\D/', '', $texte) ?? '';
+
+        return strlen($chiffres) >= 3 ? $chiffres : null;
+    }
+
     /** « ?, ?, ? » pour une liste IN (...) de $n valeurs. */
     public static function marques(int $n): string
     {

@@ -385,6 +385,8 @@ final class Commandes
         $du = self::du($commande, $lignes);
         $paye = (int) $commande['paye_cents'];
         $reglages = $this->ctx->reglages();
+        $paiements = $this->paiementsActifs($id);
+        $evenements = $this->evenementsClient($id);
 
         $interac = null;
         if ($commande['paiement_prevu'] === 'interac' && $reglages->interacActif()
@@ -399,7 +401,8 @@ final class Commandes
             'statut' => $commande['statut'],
             'statut_paiement' => $commande['statut_paiement'],
             'partie_prete' => (int) $commande['partie_prete'] === 1,
-            'etapes' => self::etapes($commande),
+            'etapes' => self::etapes($commande, $lignes, $evenements),
+            'historique' => self::historique($commande, $lignes, $evenements, $paiements),
             'lignes' => array_map(static fn (array $l) => [
                 'id' => (int) $l['id'],
                 'livre_id' => (int) $l['livre_id'],
@@ -428,7 +431,7 @@ final class Commandes
                 'mode' => $p['mode'],
                 'montant_cents' => (int) $p['montant_cents'],
                 'type' => $p['type'],
-            ], $this->paiementsActifs($id)),
+            ], $paiements),
             'retrait' => $commande['retrait_cle'] === null ? null : [
                 'cle' => $commande['retrait_cle'],
                 'libelle' => $commande['retrait_libelle'],
@@ -473,29 +476,168 @@ final class Commandes
 
     /**
      * Étapes datées : « reçue » toujours ; « en attente du livre » si la
-     * commande en a eu ; « prête » ; « remise ». Une commande annulée garde
-     * ses étapes faites, puis l'étape « annulée ».
+     * commande en a eu ; « prête » ; « remise ». Tant que le reste attend, une
+     * partie prête ou déjà remise donne une étape « en partie » (partiel),
+     * datée de la dernière préparation ou remise du journal. Une commande
+     * annulée garde ses étapes faites, puis l'étape « annulée ».
      *
-     * @return list<array{cle: string, libelle: string, date: ?string, fait: bool}>
+     * @param list<array<string, mixed>> $lignes     lignes de la commande
+     * @param list<array<string, mixed>> $evenements evenementsClient()
+     * @return list<array{cle: string, libelle: string, date: ?string, fait: bool, partiel: bool}>
      */
-    public static function etapes(array $commande): array
+    public static function etapes(array $commande, array $lignes = [], array $evenements = []): array
     {
         $statut = $commande['statut'];
-        $etapes = [['cle' => self::RECUE, 'libelle' => self::ETAPES[self::RECUE], 'date' => Horloge::iso($commande['cree_le']), 'fait' => true]];
+        $derniere = static function (string $action) use ($evenements): ?string {
+            $date = null;
+            foreach ($evenements as $evenement) {
+                if ($evenement['action'] === $action) {
+                    $date = $evenement['cree_le'];
+                }
+            }
+
+            return Horloge::iso($date);
+        };
+
+        $etapes = [['cle' => self::RECUE, 'libelle' => self::ETAPES[self::RECUE], 'date' => Horloge::iso($commande['cree_le']), 'fait' => true, 'partiel' => false]];
         if ($commande['en_attente_le'] !== null) {
-            $etapes[] = ['cle' => self::EN_ATTENTE, 'libelle' => self::ETAPES[self::EN_ATTENTE], 'date' => Horloge::iso($commande['en_attente_le']), 'fait' => true];
+            $etapes[] = ['cle' => self::EN_ATTENTE, 'libelle' => self::ETAPES[self::EN_ATTENTE], 'date' => Horloge::iso($commande['en_attente_le']), 'fait' => true, 'partiel' => false];
         }
+
+        $enCours = !in_array($statut, [self::REMISE, self::ANNULEE], true);
+        $remis = array_sum(array_map(static fn (array $l) => (int) $l['quantite_remise'], $lignes));
+        $remiseEnPartie = $enCours && $remis > 0;
         $prete = in_array($statut, [self::PRETE, self::REMISE], true) || ($statut === self::ANNULEE && $commande['prete_le'] !== null);
-        $etapes[] = ['cle' => self::PRETE, 'libelle' => self::ETAPES[self::PRETE], 'date' => $prete ? Horloge::iso($commande['prete_le']) : null, 'fait' => $prete];
+        $preteEnPartie = !$prete && $enCours && ((int) ($commande['partie_prete'] ?? 0) === 1 || $remiseEnPartie);
+
+        $etapes[] = $preteEnPartie
+            ? ['cle' => self::PRETE, 'libelle' => 'En partie prête', 'date' => $derniere('commande.preparer'), 'fait' => false, 'partiel' => true]
+            : ['cle' => self::PRETE, 'libelle' => self::ETAPES[self::PRETE], 'date' => $prete ? Horloge::iso($commande['prete_le']) : null, 'fait' => $prete, 'partiel' => false];
         $remise = $statut === self::REMISE;
-        $etapes[] = ['cle' => self::REMISE, 'libelle' => self::ETAPES[self::REMISE], 'date' => $remise ? Horloge::iso($commande['remise_le']) : null, 'fait' => $remise];
+        $etapes[] = $remiseEnPartie
+            ? ['cle' => self::REMISE, 'libelle' => 'En partie remise', 'date' => $derniere('commande.remettre'), 'fait' => false, 'partiel' => true]
+            : ['cle' => self::REMISE, 'libelle' => self::ETAPES[self::REMISE], 'date' => $remise ? Horloge::iso($commande['remise_le']) : null, 'fait' => $remise, 'partiel' => false];
 
         if ($statut === self::ANNULEE) {
             $etapes = array_values(array_filter($etapes, static fn (array $e) => $e['fait']));
-            $etapes[] = ['cle' => self::ANNULEE, 'libelle' => self::ETAPES[self::ANNULEE], 'date' => Horloge::iso($commande['annulee_le']), 'fait' => true];
+            $etapes[] = ['cle' => self::ANNULEE, 'libelle' => self::ETAPES[self::ANNULEE], 'date' => Horloge::iso($commande['annulee_le']), 'fait' => true, 'partiel' => false];
         }
 
         return $etapes;
+    }
+
+    /** Actions du journal qui changent ce que le client voit de sa commande. */
+    private const EVENEMENTS_CLIENT = ['commande.creer', 'commande.attribution', 'commande.preparer', 'commande.remettre', 'commande.retour', 'commande.annuler'];
+
+    /**
+     * Événements de la commande tirés du journal, du plus ancien au plus récent.
+     *
+     * @return list<array{id: int, action: string, details: array<string, mixed>, cree_le: string}>
+     */
+    private function evenementsClient(int $commandeId): array
+    {
+        $marques = implode(', ', array_fill(0, count(self::EVENEMENTS_CLIENT), '?'));
+        $lignes = $this->ctx->base()->lignes(
+            "SELECT id, action, details, cree_le FROM lib_journal
+              WHERE entite = 'commande' AND entite_id = ? AND action IN ($marques)
+              ORDER BY id",
+            [$commandeId, ...self::EVENEMENTS_CLIENT]
+        );
+
+        return array_map(static function (array $e): array {
+            $details = json_decode((string) ($e['details'] ?? ''), true);
+
+            return [
+                'id' => (int) $e['id'],
+                'action' => (string) $e['action'],
+                'details' => is_array($details) ? $details : [],
+                'cree_le' => (string) $e['cree_le'],
+            ];
+        }, $lignes);
+    }
+
+    /**
+     * Nouvelles datées de la commande, de la plus récente à la plus ancienne :
+     * réception, arrivée d'un livre attendu, paiement, préparation, remise,
+     * retour, annulation. Les messages ont leur propre fil ; rien d'interne
+     * (notes, nom du membre de l'équipe) n'y figure.
+     *
+     * @param list<array<string, mixed>> $lignes
+     * @param list<array<string, mixed>> $evenements evenementsClient()
+     * @param list<array<string, mixed>> $paiements  paiementsActifs()
+     * @return list<array{date: ?string, texte: string}>
+     */
+    public static function historique(array $commande, array $lignes, array $evenements, array $paiements): array
+    {
+        $parLigne = [];
+        $parLivre = [];
+        foreach ($lignes as $ligne) {
+            $parLigne[(int) $ligne['id']] = (string) $ligne['titre'];
+            $parLivre[(int) $ligne['livre_id']] = (string) $ligne['titre'];
+        }
+        // « Titre », « Autre titre » (2 exemplaires) ; null si aucun titre connu.
+        $livres = static function (array $quantites, array $titres, string $un, string $plusieurs): ?string {
+            $morceaux = [];
+            $total = 0;
+            foreach ($quantites as $cle => $quantite) {
+                $titre = $titres[(int) $cle] ?? null;
+                if ($titre === null || (int) $quantite <= 0) {
+                    continue;
+                }
+                $total += (int) $quantite;
+                $morceaux[] = '« ' . $titre . ' »' . ((int) $quantite > 1 ? ' (' . (int) $quantite . ' exemplaires)' : '');
+            }
+
+            return $morceaux === [] ? null : ($total > 1 ? $plusieurs : $un) . ' : ' . implode(', ', $morceaux) . '.';
+        };
+
+        $nouvelles = [];
+        foreach ($evenements as $e) {
+            $d = $e['details'];
+            $texte = match ($e['action']) {
+                'commande.creer' => match ($commande['canal']) {
+                    'telephone' => 'Commande prise par téléphone.',
+                    'comptoir' => 'Commande prise au comptoir.',
+                    default => 'Commande reçue.',
+                } . (!empty($d['en_attente']) ? ' Certains livres n\'étaient pas encore en stock : ils vous seront réservés dès leur arrivée.' : ''),
+                'commande.attribution' => $livres([(int) ($d['livre_id'] ?? 0) => (int) ($d['quantite'] ?? 0)], $parLivre, 'Livre arrivé, réservé pour vous', 'Livres arrivés, réservés pour vous')
+                    ?? 'Un livre attendu est arrivé, il vous est réservé.',
+                'commande.preparer' => !empty($d['partielle'])
+                    ? 'Une partie de votre commande est prête : vous pouvez déjà la récupérer.'
+                    : 'Votre commande est prête : elle vous attend.',
+                'commande.remettre' => $livres((array) ($d['lignes'] ?? []), $parLigne, 'Livre remis', 'Livres remis') ?? 'Livres remis.',
+                'commande.retour' => $livres((array) ($d['lignes'] ?? []), $parLigne, 'Livre rapporté', 'Livres rapportés') ?? 'Livres rapportés.',
+                'commande.annuler' => 'Commande annulée.',
+                default => null,
+            };
+            if ($texte !== null) {
+                $nouvelles[] = ['tri' => $e['cree_le'], 'ordre' => 1, 'id' => $e['id'], 'texte' => $texte];
+            }
+        }
+        foreach ($paiements as $p) {
+            $montant = Paiements::dollars((int) $p['montant_cents']);
+            $texte = $p['type'] === 'remboursement'
+                ? 'Remboursement : ' . $montant . match ($p['mode']) {
+                    'comptant' => ' en argent comptant',
+                    'carte' => ' sur votre carte',
+                    'interac' => ' par virement Interac',
+                    'cheque' => ' par chèque',
+                    default => '',
+                } . '.'
+                : 'Paiement reçu : ' . $montant . match ($p['mode']) {
+                    'comptant' => ' en argent comptant',
+                    'carte' => ' par carte',
+                    'interac' => ' par virement Interac',
+                    'cheque' => ' par chèque',
+                    default => '',
+                } . '.';
+            $nouvelles[] = ['tri' => (string) $p['cree_le'], 'ordre' => 0, 'id' => (int) $p['id'], 'texte' => $texte];
+        }
+
+        // Plus récent d'abord ; à la même seconde, l'événement du journal après le paiement.
+        usort($nouvelles, static fn (array $a, array $b) => [$b['tri'], $b['ordre'], $b['id']] <=> [$a['tri'], $a['ordre'], $a['id']]);
+
+        return array_map(static fn (array $n) => ['date' => Horloge::iso($n['tri']), 'texte' => $n['texte']], $nouvelles);
     }
 
     /** Somme de contrôle de la liste des commandes d'un client (« Mes commandes »). */

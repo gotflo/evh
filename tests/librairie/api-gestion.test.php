@@ -738,6 +738,19 @@ verifier($r['statut'] === 409 && code($r) === 'version', 'remise avec une versio
 $r = $vendeur->post('commandes/remettre', ['id' => $idT3, 'version' => versionCommande($idT3)]);
 $ligneT3 = $r['json']['commande']['lignes'][0] ?? [];
 verifier($r['statut'] === 200 && ($ligneT3['quantite_remise'] ?? 0) === 1 && ($r['json']['commande']['statut'] ?? '') === Commandes::EN_ATTENTE, 'remise partielle : 1 exemplaire remis, la commande attend le reste');
+// Suivi du client : la remise partielle se voit dans les étapes et les nouvelles.
+$suiviT3 = $ctx->commandes()->pourClient(commandeBase($idT3));
+$etapesT3 = array_column($suiviT3['etapes'], null, 'cle');
+verifier(($etapesT3[Commandes::PRETE]['partiel'] ?? false) === true && ($etapesT3[Commandes::PRETE]['libelle'] ?? '') === 'En partie prête'
+    && ($etapesT3[Commandes::REMISE]['partiel'] ?? false) === true && ($etapesT3[Commandes::REMISE]['libelle'] ?? '') === 'En partie remise'
+    && ($etapesT3[Commandes::REMISE]['date'] ?? null) !== null && ($etapesT3[Commandes::REMISE]['fait'] ?? true) === false,
+    'suivi : étapes « En partie prête » et « En partie remise », datées', $suiviT3['etapes']);
+$textesT3 = array_column($suiviT3['historique'], 'texte');
+verifier(str_starts_with($textesT3[0] ?? '', 'Livre remis : « ') && in_array('Une partie de votre commande est prête : vous pouvez déjà la récupérer.', $textesT3, true)
+    && str_starts_with((string) end($textesT3), 'Commande prise par téléphone.') && str_contains((string) end($textesT3), 'pas encore en stock'),
+    'suivi : nouvelles datées, la plus récente d\'abord (livre remis, partie prête, commande prise)', $textesT3);
+$r = $vendeur->get('commandes', ['q' => preg_replace('/\D/', '', (string) commandeBase($idT3)['client_telephone'])]);
+verifier($r['statut'] === 200 && in_array($idT3, array_column($r['json']['commandes'] ?? [], 'id'), true), 'recherche par téléphone tapé sans espaces ni tiret : commande trouvée', $r);
 $vente = $base->ligne("SELECT * FROM lib_ventes WHERE commande_id = ? AND type = 'remise'", [$idT3]);
 verifier($vente !== null && (int) $vente['quantite'] === 1 && (int) $vente['montant_net_cents'] === 2000 && (int) $vente['cout_cents'] === 800, 'journal des ventes : 1 exemplaire, 20 $, coût 8 $');
 verifier((int) livreBase($A)['stock_physique'] === 1 && (int) livreBase($A)['stock_reserve'] === 1, 'stock et réservé diminués de 1');

@@ -1,6 +1,8 @@
 // Aide aux formulaires de la librairie : vérifications (les mêmes que le
 // serveur, pour répondre tout de suite), erreurs sous les champs, boutons occupés.
 
+import { erreurTelephone } from './commun/telephone.js';
+
 export const NOM_MAX = 60;
 
 // Lettres de toutes les langues (accents compris), espaces, trait d'union,
@@ -41,15 +43,7 @@ export const verifier = {
     }
     return '';
   },
-  telephone(v) {
-    const propre = v.trim();
-    if (!propre) return 'Indiquez un numéro de téléphone.';
-    const chiffres = propre.replace(/\D/g, '');
-    if (!/^[0-9 +().-]{10,20}$/.test(propre) || chiffres.length < 10) {
-      return 'Ce numéro ne semble pas complet (exemple : 418 555-0123).';
-    }
-    return '';
-  },
+  telephone: (v) => erreurTelephone(v),
   code: (v) => (/^\d{6}$/.test(v.replace(/\s/g, '')) ? '' : 'Le code compte 6 chiffres.'),
 };
 

@@ -43,8 +43,14 @@ final class GestionClients
         $params = [];
         if ($q !== null) {
             $like = Base::like($q);
-            $where = " WHERE (cl.courriel LIKE ? OR cl.prenom LIKE ? OR cl.nom LIKE ? OR CONCAT_WS(' ', cl.prenom, cl.nom) LIKE ? OR cl.telephone LIKE ?)";
+            // Un numéro se retrouve quelle que soit sa forme (4185550123 ou 418 555-0123).
+            $chiffres = Base::chiffresRecherche($q);
+            $where = " WHERE (cl.courriel LIKE ? OR cl.prenom LIKE ? OR cl.nom LIKE ? OR CONCAT_WS(' ', cl.prenom, cl.nom) LIKE ? OR cl.telephone LIKE ?"
+                . ($chiffres !== null ? " OR REGEXP_REPLACE(COALESCE(cl.telephone, ''), '[^0-9]', '') LIKE ?" : '') . ')';
             $params = [$like, $like, $like, $like, $like];
+            if ($chiffres !== null) {
+                $params[] = '%' . $chiffres . '%';
+            }
         }
         $base = $this->ctx->base();
         $total = (int) $base->valeur('SELECT COUNT(*) FROM lib_clients cl' . $where, $params);

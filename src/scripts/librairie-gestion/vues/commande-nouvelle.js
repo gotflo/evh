@@ -229,7 +229,7 @@ export function monter(conteneur) {
                 champ({ libelle: 'Nom', nom: 'nom', requis: true, autocomplete: 'off', longueurMax: 80 }),
               ),
               champ({ libelle: 'Courriel', nom: 'courriel', type: 'email', inputmode: 'email', autocomplete: 'off', longueurMax: 254, aide: 'Pour la confirmation et le suivi. Fortement conseillé.' }),
-              champ({ libelle: 'Téléphone', nom: 'telephone', type: 'tel', inputmode: 'tel', autocomplete: 'off', longueurMax: 20 }),
+              champ({ libelle: 'Téléphone', nom: 'telephone', type: 'tel', inputmode: 'tel', autocomplete: 'off', longueurMax: 30 }),
               caseACocher({ libelle: 'Envoyer la confirmation par courriel', nom: 'notifier', coche: true })),
           }),
           h('div', { class: 'g-barre-envoi' }, boutonOk))));

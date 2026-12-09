@@ -4,6 +4,7 @@
 import { h, vider } from '../../librairie/commun/dom.js';
 import { icone } from '../../librairie/commun/icones.js';
 import { montantSaisie, lireMontant } from '../../librairie/commun/format.js';
+import { brancherTelephone } from '../../librairie/commun/telephone.js';
 
 let compteurId = 0;
 const nouvelId = (prefixe = 'g-champ') => `${prefixe}-${++compteurId}`;
@@ -68,6 +69,8 @@ export function champ({
       ...attrs,
     });
     controle.value = valeur === null || valeur === undefined ? '' : String(valeur);
+    // Téléphone : chiffres seulement, mis en forme pendant la frappe.
+    if (type === 'tel') brancherTelephone(controle);
   }
 
   return h('div', { class: ['g-champ', classe] },
