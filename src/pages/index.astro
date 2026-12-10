@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import MapCard from '../components/MapCard.astro';
 import SectionLibrairie from '../components/librairie/SectionAccueil.astro';
+import NuitDeGloire from '../components/NuitDeGloire.astro';
 import { fetchLatestVideos } from '../utils/fetchYoutube.mjs';
 import { homeJsonLd } from '../data/site.js';
 
@@ -45,10 +46,19 @@ const [featured, ...rest] = videos;
         </a>
         <a href="#bienvenue" class="btn btn-ghost">Découvrir l'église</a>
       </div>
+
+      <a class="hero-ndg" href="https://nuitdegloire.vasesdhonneurchicoutimi.org/" data-ndg data-ndg-lien-apres="https://nuitdegloire.vasesdhonneurchicoutimi.org/photos">
+        <span class="hero-ndg-flamme" aria-hidden="true"></span>
+        <span data-ndg-avant><span class="hero-ndg-long">Le 31 décembre dès 21 h</span><span class="hero-ndg-court">31 déc., 21 h</span> : <strong>Nuit de Gloire 26-27</strong></span>
+        <span data-ndg-apres hidden><strong>Nuit de Gloire 26-27</strong> : l'album photo</span>
+      </a>
     </div>
 
     <a href="#bienvenue" class="hero-scroll" aria-label="Faire défiler">Défiler</a>
   </section>
+
+  <!-- ============ NUIT DE GLOIRE 26-27 (31 décembre) ============ -->
+  <NuitDeGloire />
 
   <!-- ============ BIENVENUE ============ -->
   <section class="section" id="bienvenue" aria-labelledby="bienvenue-title">

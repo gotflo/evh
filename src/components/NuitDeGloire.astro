@@ -1,0 +1,127 @@
+---
+// Annonce de la Nuit de Gloire 26-27 (31 décembre 2026), qui a son propre site.
+// Après la soirée, le texte passe tout seul à l'album et aux témoignages,
+// puis le bloc disparaît le 1er février 2027 (petit script dans Footer.astro).
+const site = 'https://nuitdegloire.vasesdhonneurchicoutimi.org';
+---
+
+<section class="section ndg" aria-labelledby="ndg-titre" data-ndg>
+  <div class="section-inner">
+    <div class="ndg-carte reveal">
+      <a class="ndg-image" href={`${site}/`} tabindex="-1" aria-hidden="true">
+        <picture>
+          <source
+            type="image/webp"
+            srcset="/img/nuit-de-gloire/nuit-de-gloire-26-27-640.webp 640w, /img/nuit-de-gloire/nuit-de-gloire-26-27-1200.webp 1200w"
+            sizes="(min-width: 960px) 560px, calc(100vw - 3rem)"
+          />
+          <img src="/img/nuit-de-gloire/nuit-de-gloire-26-27.jpg" alt="" width="1200" height="630" loading="lazy" decoding="async" />
+        </picture>
+      </a>
+
+      <div class="ndg-texte">
+        <span class="section-subtitle">Jeudi 31 décembre 2026, dès 21 h</span>
+        <h2 class="ndg-titre" id="ndg-titre">Nuit de <span>Gloire</span> 26-27</h2>
+
+        <div data-ndg-avant>
+          <p class="ndg-mot">
+            Le soir du 31 décembre, on passe minuit ensemble dans la louange et la prière, ici, au 70 rue Racine Est.
+            Entrée libre, sans inscription : viens avec ta famille, tes amis, tes voisins.
+          </p>
+          <p class="ndg-tenue">
+            <span class="ndg-pastilles" aria-hidden="true"><i class="terracotta"></i><i class="champagne"></i><i class="or"></i></span>
+            Tenue de la soirée : terracotta, avec champagne ou or.
+          </p>
+          <div class="ndg-actions">
+            <a class="btn btn-primary" href={`${site}/`}>Tout savoir sur la soirée</a>
+            <a class="btn btn-ghost" href={`${site}/inviter`}>Inviter quelqu'un</a>
+          </div>
+        </div>
+
+        <div data-ndg-apres hidden>
+          <p class="ndg-mot">
+            La Nuit de Gloire 26-27 est passée. Merci d'avoir traversé avec nous !
+            Les photos de la soirée et les témoignages t'attendent sur son site.
+          </p>
+          <div class="ndg-actions">
+            <a class="btn btn-primary" href={`${site}/photos`}>Voir l'album photo</a>
+            <a class="btn btn-ghost" href={`${site}/temoignages`}>Raconter ma soirée</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .ndg { padding-top: clamp(3rem, 7vw, 5.5rem); padding-bottom: clamp(3rem, 7vw, 5.5rem); }
+  .ndg [hidden] { display: none !important; }
+
+  /* La soirée a ses couleurs : terracotta et champagne, posées sur le vert de la maison. */
+  .ndg-carte {
+    --terracotta: #c05c33;
+    --champagne: #e6cfa3;
+    position: relative;
+    display: grid;
+    gap: clamp(1.5rem, 4vw, 3rem);
+    align-items: center;
+    padding: clamp(1rem, 2.5vw, 1.5rem);
+    border-radius: var(--radius-lg);
+    background:
+      radial-gradient(120% 90% at 0% 0%, rgba(192, 92, 51, 0.22), transparent 60%),
+      linear-gradient(160deg, rgba(22, 12, 8, 0.72), rgba(6, 48, 44, 0.55));
+    border: 1px solid rgba(230, 207, 163, 0.22);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.28);
+    overflow: hidden;
+  }
+  @media (min-width: 960px) {
+    .ndg-carte { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); padding: 1.5rem 3rem 1.5rem 1.5rem; }
+  }
+
+  .ndg-image { display: block; border-radius: calc(var(--radius-lg) - 8px); overflow: hidden; }
+  .ndg-image img {
+    display: block; width: 100%; height: auto;
+    transition: transform 1.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .ndg-carte:hover .ndg-image img { transform: scale(1.025); }
+
+  .ndg-texte .section-subtitle { color: var(--champagne); }
+  .ndg-titre {
+    font-family: var(--font-serif);
+    font-weight: 500;
+    font-size: clamp(2.2rem, 5vw, 3.4rem);
+    line-height: 1.02;
+    margin: 0.6rem 0 1rem;
+    color: #fff;
+  }
+  .ndg-titre span { font-style: italic; font-weight: 600; color: var(--champagne); }
+
+  .ndg-mot { color: var(--text-muted); font-size: 1.02rem; max-width: 34rem; }
+
+  .ndg-tenue {
+    display: flex; align-items: center; gap: 0.75rem;
+    margin-top: 1rem; font-size: 0.92rem; color: var(--champagne);
+  }
+  .ndg-pastilles { display: inline-flex; }
+  .ndg-pastilles i {
+    width: 1.35rem; height: 1.35rem; border-radius: 50%;
+    border: 2px solid rgba(22, 12, 8, 0.9);
+  }
+  .ndg-pastilles i + i { margin-left: -0.45rem; }
+  .ndg-pastilles .terracotta { background: var(--terracotta); }
+  .ndg-pastilles .champagne { background: var(--champagne); }
+  .ndg-pastilles .or { background: linear-gradient(135deg, #f7e08a, #c9a13b); }
+
+  .ndg-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.6rem; }
+  .ndg-actions .btn-primary {
+    background: linear-gradient(135deg, var(--terracotta), #d4774d);
+    color: #fff;
+    box-shadow: 0 10px 26px rgba(192, 92, 51, 0.35);
+  }
+  .ndg-actions .btn-primary:hover { box-shadow: 0 14px 32px rgba(192, 92, 51, 0.5); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ndg-image img { transition: none; }
+    .ndg-carte:hover .ndg-image img { transform: none; }
+  }
+</style>

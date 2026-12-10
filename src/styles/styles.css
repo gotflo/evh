@@ -556,6 +556,47 @@ main { position: relative; z-index: 1; }
   margin-top: 1rem;
 }
 
+/* Rappel de la Nuit de Gloire 26-27 sous les boutons de l'accueil (masqué seul après janvier 2027) */
+.hero-ndg {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 1.75rem;
+  padding: 0.55rem 1.15rem 0.55rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.86rem;
+  color: #f3e3c3;
+  text-decoration: none;
+  background: rgba(22, 12, 8, 0.55);
+  border: 1px solid rgba(230, 207, 163, 0.35);
+  backdrop-filter: blur(10px);
+  transition: border-color 0.3s ease, transform 0.3s ease, background 0.3s ease;
+}
+.hero-ndg strong { color: #e6cfa3; font-weight: 600; }
+.hero-ndg-court { display: none; }
+/* tant que l'annonce est là, on garde de la place sous elle pour les points du diaporama et « Défiler » */
+.hero:has(.hero-ndg:not([hidden])) { padding-bottom: 8rem; }
+@media (max-width: 520px) {
+  .hero-ndg { margin-top: 1.25rem; font-size: 0.8rem; white-space: nowrap; }
+  .hero-ndg-long { display: none; }
+  .hero-ndg-court { display: inline; }
+}
+.hero-ndg:hover { border-color: #e6cfa3; background: rgba(192, 92, 51, 0.35); transform: translateY(-2px); }
+.hero-ndg-flamme {
+  flex: none;
+  width: 0.6rem;
+  height: 0.85rem;
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: radial-gradient(circle at 50% 70%, #fff6dc 0 22%, #f3c25a 45%, #c05c33 100%);
+  box-shadow: 0 0 12px rgba(243, 194, 90, 0.75);
+  animation: flammeNdg 2.6s ease-in-out infinite;
+}
+@keyframes flammeNdg {
+  0%, 100% { transform: scale(1) rotate(-2deg); opacity: 1; }
+  50%      { transform: scale(1.08, 0.94) rotate(3deg); opacity: 0.88; }
+}
+@media (prefers-reduced-motion: reduce) { .hero-ndg-flamme { animation: none; } }
+
 .btn {
   display: inline-flex;
   align-items: center;

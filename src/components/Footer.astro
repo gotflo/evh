@@ -21,6 +21,7 @@ const year = new Date().getFullYear();
         <li><a href="/librairie.html">Librairie</a></li>
         <li><a href="/tribus.html">Carte des tribus</a></li>
         <li><a href="/galerie.html">Galerie</a></li>
+        <li data-ndg><a href="https://nuitdegloire.vasesdhonneurchicoutimi.org/">Nuit de Gloire 26-27</a></li>
         <li><a href="/faire-un-don.html">Faire un don</a></li>
         <li><a href="/confidentialite.html">Confidentialité</a></li>
       </ul>
@@ -50,3 +51,20 @@ const year = new Date().getFullYear();
     <p>&copy; {year} Église Vases d'Honneur Chicoutimi · Assemblée Plénitude d'Amour. Tous droits réservés.</p>
   </div>
 </footer>
+
+<script is:inline>
+  // Nuit de Gloire 26-27 : après la soirée (1er janvier, 4 h), les liens passent à l'album ;
+  // à partir du 1er février 2027, tout ce qui porte data-ndg disparaît. Rien à refaire à la main.
+  (function () {
+    var n = Date.now();
+    var apres = n >= Date.parse('2027-01-01T04:00:00-05:00');
+    var fini = n >= Date.parse('2027-02-01T00:00:00-05:00');
+    document.querySelectorAll('[data-ndg]').forEach(function (el) {
+      if (fini) { el.hidden = true; el.style.display = 'none'; return; }
+      if (!apres) return;
+      el.querySelectorAll('[data-ndg-avant]').forEach(function (x) { x.hidden = true; });
+      el.querySelectorAll('[data-ndg-apres]').forEach(function (x) { x.hidden = false; });
+      if (el.dataset.ndgLienApres) el.href = el.dataset.ndgLienApres;
+    });
+  })();
+</script>
