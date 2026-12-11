@@ -14,7 +14,7 @@ const [featured, ...rest] = videos;
 
 <BaseLayout
   title="Église Vases d'Honneur Chicoutimi | Église chrétienne à Saguenay"
-  description="Église chrétienne au centre-ville de Chicoutimi (Saguenay). Culte le dimanche à 9h30 et soirée de prière le mercredi à 19h30, au 70 Rue Racine Est. Venez comme vous êtes."
+  description="Église chrétienne au centre-ville de Chicoutimi (Saguenay). Culte le dimanche à 9h30, Mercredi de l'intercession à 18h45 et Samedi des miracles à 18h30, au 70 Rue Racine Est. Venez comme vous êtes."
   active="accueil"
   jsonLd={homeJsonLd(Astro.site)}
 >
@@ -181,25 +181,38 @@ const [featured, ...rest] = videos;
       </div>
 
       <div class="schedule-grid reveal">
-        <article class="schedule-card">
-          <div class="schedule-day-header">
-            <span class="schedule-icon" aria-hidden="true">🕐</span>
-            <span class="schedule-day-name">Mercredi</span>
-          </div>
-          <p class="schedule-single">
-            19h30 à 21h30
-            <span class="duration">Mercredi de l'intercession</span>
-          </p>
-        </article>
+        <div class="schedule-stack">
+          <article class="schedule-card">
+            <div class="schedule-day-header">
+              <svg class="schedule-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              <span class="schedule-day-name">Mercredi</span>
+            </div>
+            <p class="schedule-single">
+              18h45 à 20h30
+              <span class="duration">Mercredi de l'intercession</span>
+            </p>
+          </article>
+
+          <article class="schedule-card">
+            <div class="schedule-day-header">
+              <svg class="schedule-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              <span class="schedule-day-name">Samedi</span>
+            </div>
+            <p class="schedule-single">
+              18h30 à 20h30
+              <span class="duration">Samedi des miracles</span>
+            </p>
+          </article>
+        </div>
 
         <article class="schedule-card featured">
           <div class="schedule-day-header">
-            <span class="schedule-icon" aria-hidden="true">🕖</span>
+            <svg class="schedule-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
             <span class="schedule-day-name">Dimanche</span>
             <span class="schedule-label">Culte unique</span>
           </div>
           <ul class="timeline">
-            <li><span class="time">8h30</span><span class="event">✨ Temps de prière &amp; d'intercession</span></li>
+            <li><span class="time">8h45</span><span class="event">✨ Temps de prière &amp; d'intercession</span></li>
             <li><span class="time">9h30</span><span class="event">✨ Culte de contemplation et de célébration</span></li>
             <li class="highlight"><span class="time">12h30</span><span class="event">🔥 Healing Time ❤️‍🔥</span></li>
             <li><span class="time">13h00</span><span class="event">🌸 Bloom Light · Coin cocktail fraternel</span></li>

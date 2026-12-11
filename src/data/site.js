@@ -5,7 +5,7 @@ export const site = {
   name: "Église Vases d'Honneur Chicoutimi",
   alternateName: ["Vases d'Honneur Chicoutimi", "Assemblée Plénitude d'Amour", 'EVH Chicoutimi'],
   description:
-    "Église chrétienne au centre-ville de Chicoutimi (Saguenay), membre du ministère international Vases d'Honneur. Cultes le dimanche et le mercredi.",
+    "Église chrétienne au centre-ville de Chicoutimi (Saguenay), membre du ministère international Vases d'Honneur. Cultes le dimanche, le mercredi et le samedi.",
   logo: '/img/logo/cropped-Sans-titre-3-1-300x300.png',
   image: '/img/Gallery/385744452_806068568188038_1097952417221916540_n-1536x1023.jpg',
   imageWidth: 1536,

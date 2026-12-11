@@ -1193,7 +1193,8 @@ main { position: relative; z-index: 1; }
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.schedule-icon { font-size: 1.5rem; filter: drop-shadow(0 0 8px rgba(240,196,25,0.4)); }
+.schedule-icon { width: 1.5rem; height: 1.5rem; flex-shrink: 0; color: var(--accent); filter: drop-shadow(0 0 8px rgba(240,196,25,0.4)); }
+.schedule-stack { display: grid; gap: 1.5rem; }
 
 .schedule-day-name {
   font-family: var(--font-serif);
@@ -2503,6 +2504,44 @@ main { position: relative; z-index: 1; }
   color: #7a2b23;
 }
 .donate-notice.is-error a { color: #7a2b23; }
+
+/* ----- Virement Interac ----- */
+.donate-interac {
+  margin-top: 1.5rem;
+  padding: 1.4rem 1.5rem;
+  background: var(--card-bg);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+}
+.donate-interac-kicker {
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 0.6rem;
+}
+.donate-interac-text { color: var(--text); font-size: 0.95rem; margin-bottom: 0.75rem; }
+.donate-interac-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin-bottom: 0.85rem; }
+.donate-interac-email { font-family: var(--font-serif); font-size: 1.3rem; color: var(--text); overflow-wrap: anywhere; }
+.donate-interac-copy {
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.5rem 1rem;
+  min-height: 2.5rem;
+  cursor: pointer;
+  transition: background 0.3s ease, border-color 0.3s ease;
+}
+.donate-interac-copy:hover { background: rgba(240, 196, 25, 0.1); border-color: var(--accent); }
+.donate-interac-note { color: var(--text-soft); font-size: 0.85rem; line-height: 1.55; }
+.donate-interac-status { margin-top: 0.6rem; color: var(--accent); font-size: 0.85rem; }
+.donate-interac-status:empty { display: none; }
 
 /* ----- Zone PayPal ----- */
 #paypal-button-container { margin-top: 0.25rem; }

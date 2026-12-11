@@ -5,9 +5,12 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 const amounts = [5, 10, 20, 50, 100, 500];
 const defaultAmount = 100;
 
+// Virement Interac : adresse des finances de l'église.
+const interacEmail = 'finance@evhca.com';
+
 // Désignations, regroupées comme sur l'affiche de l'église.
 const designations = [
-  { group: 'Offrandes & dîmes', items: ['Offrandes', 'Dîmes', 'Prémices', 'Partenaires'] },
+  { group: 'Offrandes & dîmes', items: ['Offrandes', "Offrandes d'action de grâce", 'Offrandes prophétiques', 'Dîmes', 'Prémices', 'Partenaires'] },
   { group: 'Projets',           items: ['Terrain', 'Construction'] },
   { group: 'Adoration & mission', items: ["Autel d'adoration", 'Champs missionnaires'] },
 ];
@@ -15,7 +18,7 @@ const designations = [
 
 <BaseLayout
   title="Faire un don | Église Vases d'Honneur Chicoutimi"
-  description="Soutenez l'Église Vases d'Honneur Chicoutimi par vos dons : offrandes, dîmes, prémices, partenaires, terrain, construction, autel d'adoration et champs missionnaires. Montants en dollars canadiens."
+  description="Soutenez l'Église Vases d'Honneur Chicoutimi par vos dons : offrandes, offrandes d'action de grâce et prophétiques, dîmes, prémices, partenaires, terrain, construction, autel d'adoration et champs missionnaires. Par PayPal ou par virement Interac, en dollars canadiens."
   active="don"
 >
 
@@ -109,6 +112,21 @@ const designations = [
         </div>
       </form>
 
+      <!-- ================= VIREMENT INTERAC ================= -->
+      <aside class="donate-interac reveal" aria-labelledby="donate-interac-title">
+        <p class="donate-interac-kicker" id="donate-interac-title">Autre moyen : virement Interac</p>
+        <p class="donate-interac-text">Envoyez votre don par virement Interac à cette adresse :</p>
+        <div class="donate-interac-row">
+          <strong class="donate-interac-email">{interacEmail}</strong>
+          <button type="button" class="donate-interac-copy" data-copy={interacEmail}>Copier l'adresse</button>
+        </div>
+        <p class="donate-interac-note">
+          Dans le message du virement, indiquez la désignation de votre don : par exemple
+          <em>Offrandes</em>, <em>Action de grâce</em>, <em>Offrandes prophétiques</em> ou <em>Dîmes</em>.
+        </p>
+        <p class="donate-interac-status" role="status" aria-live="polite"></p>
+      </aside>
+
     </div>
   </section>
 
@@ -120,6 +138,21 @@ const designations = [
       clientId: import.meta.env.PUBLIC_PAYPAL_CLIENT_ID,
       currency: 'CAD',
       locale: 'fr_CA',
+    });
+
+    // Copie de l'adresse Interac, avec un mot de confirmation.
+    const copy = document.querySelector<HTMLButtonElement>('.donate-interac-copy');
+    const status = document.querySelector('.donate-interac-status');
+    copy?.addEventListener('click', async () => {
+      const email = copy.dataset.copy || '';
+      try {
+        await navigator.clipboard.writeText(email);
+        if (status) status.textContent = 'Adresse copiée. Collez-la dans votre application bancaire.';
+        copy.textContent = 'Copiée';
+        setTimeout(() => { copy.textContent = "Copier l'adresse"; }, 2500);
+      } catch {
+        if (status) status.textContent = `Copie impossible ici : l'adresse est ${email}.`;
+      }
     });
   </script>
 
