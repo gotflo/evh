@@ -324,7 +324,7 @@ const [featured, ...rest] = videos;
         <div class="watch-wall reveal">
           <div class="watch-featured">
             <div class="lite-youtube featured" data-yt={featured.id} tabindex="0" role="button" aria-label={`Lire la vidéo : ${featured.title}`}>
-              <img src={featured.thumbnail} alt="" loading="lazy" />
+              <img src={featured.thumbnail.replace('/hqdefault.jpg', '/maxresdefault.jpg')} data-repli={featured.thumbnail} alt="" loading="lazy" />
               <span class="play-btn" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
               </span>

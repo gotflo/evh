@@ -2544,7 +2544,9 @@ main { position: relative; z-index: 1; }
 .donate-interac-status:empty { display: none; }
 
 /* ----- Zone PayPal ----- */
-#paypal-button-container { margin-top: 0.25rem; }
+/* PayPal place ses boutons au-dessus de tout (z-index 100) : on les enferme dans leur propre
+   contexte d'empilement, pour qu'ils passent sous l'en-tête en défilant */
+#paypal-button-container { margin-top: 0.25rem; position: relative; z-index: 0; isolation: isolate; }
 .donate-secure {
   display: flex;
   align-items: center;

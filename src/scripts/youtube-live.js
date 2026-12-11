@@ -57,7 +57,7 @@ function buildInner(videos) {
   const featuredHtml = `
     <div class="watch-featured">
       <div class="lite-youtube featured" data-yt="${esc(featured.id)}" tabindex="0" role="button" aria-label="Lire la vidéo : ${esc(featured.title)}">
-        <img src="${esc(featured.thumbnail)}" alt="" loading="lazy" />
+        <img src="${esc(featured.thumbnail.replace('/hqdefault.jpg', '/maxresdefault.jpg'))}" data-repli="${esc(featured.thumbnail)}" alt="" loading="lazy" />
         <span class="play-btn" aria-hidden="true">${PLAY_SVG}</span>
         <span class="watch-badge"><span class="badge-dot" aria-hidden="true"></span>Dernier direct</span>
         <div class="watch-overlay">
@@ -99,12 +99,29 @@ async function fetchVideos(endpoint, limit) {
   }));
 }
 
+// La grande vidéo prend la miniature haute définition (1280 px) pour rester nette sur grand écran.
+// YouTube ne la fournit pas pour toutes les vidéos : il renvoie alors une erreur ou une petite image
+// grise de 120 px. Dans ce cas, on revient à la miniature standard (data-repli).
+function repliMiniature(img) {
+  const repli = img.dataset.repli;
+  if (!repli) return;
+  const revenir = () => { if (img.getAttribute('src') !== repli) img.src = repli; };
+  const verifier = () => { if (img.naturalWidth > 0 && img.naturalWidth <= 120) revenir(); };
+  img.addEventListener('load', verifier);
+  img.addEventListener('error', revenir, { once: true });
+  if (img.complete) { if (img.naturalWidth === 0) revenir(); else verifier(); }
+}
+
 export async function mountYoutubeLive({ endpoint = '/api/youtube/latest.php', limit = 5 } = {}) {
   const wall = document.querySelector('.watch-wall');
   if (!wall) return;
+  wall.querySelectorAll('img[data-repli]').forEach(repliMiniature);
   try {
     const videos = await fetchVideos(endpoint, limit);
-    if (videos.length) wall.innerHTML = buildInner(videos);
+    if (videos.length) {
+      wall.innerHTML = buildInner(videos);
+      wall.querySelectorAll('img[data-repli]').forEach(repliMiniature);
+    }
   } catch (err) {
     console.warn('[youtube-live] rafraîchissement ignoré :', err.message);
   }
