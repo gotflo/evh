@@ -2,7 +2,7 @@
 // d'impression ne montre qu'elle (bons de préparation, reçus, liste papier).
 
 import { h, remplacer, vider } from '../../librairie/commun/dom.js';
-import { prix, dateHeure, date, pluriel } from '../../librairie/commun/format.js';
+import { prix, prixOuConfirmer, totalOuConfirmer, dateHeure, date, pluriel } from '../../librairie/commun/format.js';
 import { MODE_PAIEMENT, STATUT_COMMANDE, libelle } from '../../librairie/commun/libelles.js';
 import { minusculeInitiale, titreAvecSerie } from '../calculs.js';
 
@@ -67,7 +67,7 @@ export function bonPreparation(commande, nomLibrairie) {
         h('p', { class: 'gi-etiquette' }, 'Retrait'),
         h('p', { class: 'gi-fort' }, commande.retrait?.libelle || ''),
         h('p', {}, `Étape : ${libelle(STATUT_COMMANDE, commande.statut)}`),
-        h('p', {}, `Reste à payer : ${prix(commande.reste_cents || 0)}`))),
+        h('p', {}, `Reste à payer : ${totalOuConfirmer(commande, commande.reste_cents || 0)}`))),
     h('table', { class: 'gi-tableau' },
       h('thead', {}, h('tr', {}, h('th', {}, 'Prêt'), h('th', {}, 'Livre'), h('th', { class: 'gi-droite' }, 'Qté'), h('th', { class: 'gi-droite' }, 'À remettre'), h('th', { class: 'gi-droite' }, 'En attente'))),
       h('tbody', {}, lignes.map((l) => h('tr', {},
@@ -94,7 +94,7 @@ export function listePretes(commandes, nomLibrairie) {
         h('td', {}, nomClient(c.client) || c.client?.nom || '', c.client?.telephone ? [h('br'), h('span', { class: 'gi-pale' }, c.client.telephone)] : null),
         h('td', {}, (c.lignes || []).filter((l) => (l.quantite_allouee ?? l.pretes ?? 0) > 0)
           .map((l) => h('div', {}, `${l.quantite_allouee ?? l.pretes} x ${titreAvecSerie(l)}`))),
-        h('td', { class: 'gi-droite' }, prix(c.reste_cents || 0)))))),
+        h('td', { class: 'gi-droite' }, totalOuConfirmer(c, c.reste_cents || 0)))))),
     h('p', { class: 'gi-total' }, `Total restant à encaisser : ${prix(total)}`));
 }
 
@@ -129,20 +129,20 @@ export function recu(commande, { monnaie = 0, nomLibrairie, contact } = {}) {
           avecAVenir
             ? [h('td', { class: 'gi-droite' }, String(remise)), h('td', { class: 'gi-droite' }, String(aVenir))]
             : h('td', { class: 'gi-droite' }, String(facturee)),
-          h('td', { class: 'gi-droite' }, prix(l.prix_unitaire_cents)),
-          h('td', { class: 'gi-droite' }, prix(l.prix_unitaire_cents * facturee)));
+          h('td', { class: 'gi-droite' }, prixOuConfirmer(l.prix_unitaire_cents, 'À confirmer')),
+          h('td', { class: 'gi-droite' }, Number.isFinite(l.prix_unitaire_cents) ? prix(l.prix_unitaire_cents * facturee) : 'À confirmer'));
       }))),
     avecAVenir ? h('p', { class: 'gi-pale' }, 'Les livres à venir vous seront remis à leur arrivée.') : null,
     h('dl', { class: 'gi-montants' },
-      h('dt', {}, 'Sous-total'), h('dd', {}, prix(commande.sous_total_cents || 0)),
+      h('dt', {}, commande.prix_a_confirmer ? 'Prix déjà connus' : 'Sous-total'), h('dd', {}, prix(commande.sous_total_cents || 0)),
       commande.rabais_cents ? [h('dt', {}, 'Rabais'), h('dd', {}, `- ${prix(commande.rabais_cents)}`)] : null,
-      h('dt', { class: 'gi-fort' }, 'Total'), h('dd', { class: 'gi-fort' }, prix(commande.total_cents || 0)),
+      h('dt', { class: 'gi-fort' }, 'Total'), h('dd', { class: 'gi-fort' }, totalOuConfirmer(commande, commande.total_cents || 0)),
       paiements.map((p) => [
         h('dt', {}, `${p.type === 'remboursement' ? 'Remboursé' : 'Payé'} (${modePaiement(p)})`),
         h('dd', {}, prix(Math.abs(p.montant_cents || 0))),
       ]),
       monnaie > 0 ? [h('dt', {}, 'Monnaie rendue'), h('dd', {}, prix(monnaie))] : null,
-      (commande.reste_cents || 0) > 0 ? [h('dt', { class: 'gi-fort' }, 'Reste à payer'), h('dd', { class: 'gi-fort' }, prix(commande.reste_cents))] : null),
+      !commande.prix_a_confirmer && (commande.reste_cents || 0) > 0 ? [h('dt', { class: 'gi-fort' }, 'Reste à payer'), h('dd', { class: 'gi-fort' }, prix(commande.reste_cents))] : null),
     h('p', { class: 'gi-mention' }, MENTION_RECU),
     contact ? h('p', { class: 'gi-pale' }, [contact.courriel, contact.telephone].filter(Boolean).join(', ')) : null,
     h('p', { class: 'gi-merci' }, 'Merci, et bonne lecture.'));

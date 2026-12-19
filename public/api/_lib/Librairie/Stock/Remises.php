@@ -147,6 +147,13 @@ final class Remises
             throw ErreurHttp::conflit("Aucun livre n'est prêt à remettre pour cette commande.", 'etat');
         }
 
+        // Une vente ne s'inscrit jamais sans prix : la comptabilité la compterait à 0 $.
+        foreach ($lignes as $ligne) {
+            if (isset($aRemettre[(int) $ligne['id']]) && $ligne['prix_unitaire_cents'] === null) {
+                throw ErreurHttp::conflit('« ' . $ligne['titre'] . ' » n\'a pas encore de prix : entrez-le dans la fiche du livre, puis remettez la commande.', 'prix');
+            }
+        }
+
         $parts = self::partsRabais($commande, $lignes);
         $maintenant = Horloge::maintenant();
         $total = 0;

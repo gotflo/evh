@@ -1773,6 +1773,94 @@ foreach (['LIBRAIRIE_IMAP_PASSWORD', 'LIBRAIRIE_IMAP_HOST', 'LIBRAIRIE_IMAP_PORT
     putenv($variable);
 }
 
+/* ------------------------------------------------------------------ 21. livres sans prix */
+
+scenario('21. Livres sans prix : réservation, prix fixé plus tard, caisse');
+$r = $chef->post('livres/enregistrer', ['titre' => 'Sans prix', 'prix_cents' => null, 'statut' => 'publie', 'suivi_stock' => true, 'precommande_ouverte' => true]);
+$SP = (int) ($r['json']['livre']['id'] ?? 0);
+verifier($r['statut'] === 201 && estNul($r['json'], 'livre.prix_cents') && livreBase($SP)['prix_cents'] === null, 'livre créé et publié sans prix : prix à null', $r);
+$r = $chef->post('livres/enregistrer', ['titre' => 'Barré seul', 'prix_cents' => null, 'prix_barre_cents' => 3000, 'statut' => 'brouillon']);
+verifier($r['statut'] === 422 && isset($r['json']['erreurs']['prix_barre_cents']), 'prix barré sans prix de vente : 422', $r);
+$chef->post('receptions/enregistrer', ['cle_idempotence' => Securite::uuid(), 'date' => $aujourdhui, 'lignes' => [['livre_id' => $SP, 'quantite' => 6, 'cout_unitaire_cents' => 500]], 'creer_depense' => false]);
+
+$reserver = static fn (string $prenom, array $lignes): array => $chef->post('commandes/creer', ['cle_idempotence' => Securite::uuid(), 'client' => ['prenom' => $prenom, 'nom' => 'Essai', 'courriel' => adresse(strtolower($prenom))], 'lignes' => $lignes, 'retrait' => 'eglise', 'paiement_prevu' => 'sur_place', 'notifier' => true])['json']['commande'] ?? [];
+$cS = $reserver('Solange', [['livre_id' => $SP, 'quantite' => 2]]);
+$idS = (int) ($cS['id'] ?? 0);
+verifier($idS > 0 && ($cS['prix_a_confirmer'] ?? false) === true && estNul($cS, 'lignes.0.prix_unitaire_cents') && estNul($cS, 'lignes.0.total_cents')
+    && ($cS['total_cents'] ?? -1) === 0 && ($cS['statut_paiement'] ?? '') === 'non_payee',
+    'réservation acceptée : ligne sans prix, « prix à confirmer », non payée', $cS);
+$m = attendreSujet(adresse('solange'), '/est reçue/u');
+$texte = (string) ($m['Text'] ?? '');
+verifier($m !== null && str_contains($texte, 'Prix à confirmer') && str_contains($texte, 'À confirmer') && !str_contains($texte, '0,00 $') && !str_contains($texte, 'déjà payée')
+    && !str_contains((string) $m['HTML'], '0,00'),
+    'courriel au client : « Prix à confirmer », jamais 0,00 $ ni « déjà payée »', $texte);
+verifier(estNul($chef->get('pouls')['json'], 'derniere.total_cents'), 'avis à l\'écran de gestion : pas de montant', $chef->get('pouls')['json']);
+
+$r = $chef->post('commandes/paiement', ['cle_idempotence' => Securite::uuid(), 'commande_id' => $idS, 'type' => 'encaissement', 'mode' => 'comptant', 'montant_cents' => 500, 'recu_courriel' => false]);
+verifier($r['statut'] === 422 && (int) commandeBase($idS)['paye_cents'] === 0, 'paiement refusé tant que le prix manque : 422', $r);
+$r = $chef->post('commandes/remettre', ['id' => $idS, 'version' => versionCommande($idS)]);
+verifier($r['statut'] === 409 && code($r) === 'prix' && str_contains((string) ($r['json']['message'] ?? ''), 'n\'a pas encore de prix'), 'remise refusée tant que le prix manque : 409 « prix »', $r);
+
+$cM = $reserver('Maxence', [['livre_id' => $SP, 'quantite' => 1], ['livre_id' => $LA, 'quantite' => 1]]);
+$idM = (int) ($cM['id'] ?? 0);
+verifier(($cM['total_cents'] ?? 0) === 2000 && ($cM['prix_a_confirmer'] ?? false) === true && ($cM['reste_cents'] ?? 0) === 2000, 'commande mixte : seul le prix connu est compté', $cM);
+$r = $chef->post('commandes/paiement', ['cle_idempotence' => Securite::uuid(), 'commande_id' => $idM, 'type' => 'encaissement', 'mode' => 'interac', 'montant_cents' => 2000, 'recu_courriel' => false]);
+verifier($r['statut'] === 200 && commandeBase($idM)['statut_paiement'] === 'partielle', 'partie connue payée : la commande n\'est pas dite payée', $r);
+$suiviM = $ctx->commandes()->pourClient(commandeBase($idM));
+verifier($suiviM['prix_a_confirmer'] === true && array_column($suiviM['lignes'], 'prix_unitaire_cents') === [null, 2000], 'suivi du client : prix à confirmer sur la bonne ligne', $suiviM['lignes']);
+$cA = $reserver('Armande', [['livre_id' => $SP, 'quantite' => 1]]);
+$idAr = (int) ($cA['id'] ?? 0);
+$r = $chef->post('commandes/annuler', ['cle_idempotence' => Securite::uuid(), 'id' => $idAr, 'version' => versionCommande($idAr), 'motif' => 'Essai', 'notifier' => false]);
+verifier($r['statut'] === 200 && ($r['json']['commande']['statut'] ?? '') === Commandes::ANNULEE, 'réservation sans prix annulable', $r);
+
+$chef->post('caisse/ouvrir', ['fond_initial_cents' => 0]);
+$venteSansPrix = static fn (?int $prix, int $montant): array => ['cle_idempotence' => Securite::uuid(), 'lignes' => [['livre_id' => $SP, 'quantite' => 1] + ($prix === null ? [] : ['prix_unitaire_cents' => $prix])], 'rabais_cents' => 0, 'paiements' => $montant > 0 ? [['mode' => 'carte', 'montant_cents' => $montant]] : [], 'envoyer_recu' => false];
+$r = $chef->post('caisse/vente', $venteSansPrix(null, 0));
+verifier($r['statut'] === 409 && str_contains((string) ($r['json']['message'] ?? ''), 'n\'a pas encore de prix') && estNul(array_values(array_filter($chef->get('caisse')['json']['livres'] ?? [], static fn (array $l) => $l['id'] === $SP))[0] ?? [], 'prix_cents'),
+    'caisse : vente refusée sans prix, livre affiché sans prix', $r);
+$vendeuse = navigateurPour($ctx->equipe()->creer('Vendeuse Trois', adresse('vendeuse3'), Permissions::VENDEUR, null));
+$r = $vendeuse->post('caisse/vente', $venteSansPrix(1800, 1800));
+verifier($r['statut'] === 409, 'caisse : une vendeuse ne fixe pas le prix elle-même', $r);
+$r = $chef->post('caisse/vente', $venteSansPrix(1800, 1800));
+verifier($r['statut'] === 201 && ($r['json']['commande']['total_cents'] ?? 0) === 1800 && livreBase($SP)['prix_cents'] === null, 'caisse : prix entré sur le ticket par la responsable, fiche inchangée', $r);
+
+$r = $chef->get('export', ['type' => 'commandes', 'du' => $aujourdhui, 'au' => $aujourdhui]);
+verifier($r['statut'] === 200 && preg_match('/' . preg_quote((string) $cS['reference'], '/') . '[^\r\n]*;à confirmer;[^\r\n]*à confirmer/u', $r['brut']) === 1, 'export des commandes : « à confirmer » au lieu de 0,00');
+$r = $chef->get('export', ['type' => 'stock', 'du' => $aujourdhui, 'au' => $aujourdhui]);
+verifier($r['statut'] === 200 && preg_match('/^[^\r\n]*Sans prix[^\r\n]*/mu', $r['brut'], $ligneStock) === 1 && !str_contains($ligneStock[0], ';0,00;0'), 'export du stock : case du prix vide', $ligneStock ?? null);
+
+$fiche = $chef->get('livres/detail', ['id' => $SP])['json']['livre'] ?? [];
+$corpsPrix = ['id' => $SP, 'titre' => 'Sans prix', 'prix_cents' => 1500, 'statut' => 'publie', 'suivi_stock' => true, 'precommande_ouverte' => true];
+$poulsAvant = $chef->get('pouls')['json']['commandes'] ?? 0;
+$r = $chef->post('livres/enregistrer', $corpsPrix + ['version' => (int) ($fiche['version'] ?? 0)]);
+$bS = commandeBase($idS);
+$bM = commandeBase($idM);
+verifier($r['statut'] === 200 && ($r['json']['livre']['prix_cents'] ?? 0) === 1500 && (int) $bS['sous_total_cents'] === 3000 && (int) $bS['total_cents'] === 3000 && (int) $bM['total_cents'] === 3500
+    && $bM['statut_paiement'] === 'partielle' && ($chef->get('pouls')['json']['commandes'] ?? 0) > $poulsAvant,
+    'prix entré dans la fiche : les réservations ouvertes se complètent toutes seules', [$r, $bS['total_cents'], $bM['total_cents']]);
+verifier((int) commandeBase($idAr)['total_cents'] === 0 && $base->valeur('SELECT prix_unitaire_cents FROM lib_commande_lignes WHERE commande_id = ?', [$idAr]) === null, 'commande annulée : inchangée');
+$suiviS = $ctx->commandes()->pourClient($bS);
+verifier($suiviS['prix_a_confirmer'] === false && $suiviS['reste_cents'] === 3000 && $suiviS['lignes'][0]['total_cents'] === 3000, 'suivi du client : montant visible', $suiviS);
+$activiteSP = array_column($chef->get('journal', ['entite' => 'livre', 'entite_id' => $SP])['json']['entrees'] ?? [], 'texte');
+verifier(preg_grep('/fixé à 15,00/u', $activiteSP) !== [], 'journal : prix fixé', $activiteSP);
+$r = $chef->post('caisse/retrait', ['cle_idempotence' => Securite::uuid(), 'commande_id' => $idS, 'version' => versionCommande($idS), 'paiements' => [['mode' => 'carte', 'montant_cents' => 3000]]]);
+verifier($r['statut'] === 200 && ($r['json']['commande']['statut'] ?? '') === Commandes::REMISE && ($r['json']['commande']['statut_paiement'] ?? '') === 'payee'
+    && (int) $base->valeur("SELECT SUM(montant_net_cents) FROM lib_ventes WHERE commande_id = ?", [$idS]) === 3000,
+    'retrait et encaissement une fois le prix connu, vente comptée à 30 $', $r);
+
+// Prix retiré ensuite : les commandes déjà prises gardent celui qu'elles avaient.
+$r = $chef->post('livres/enregistrer', ['prix_cents' => null] + $corpsPrix + ['version' => (int) livreBase($SP)['version']]);
+verifier($r['statut'] === 200 && livreBase($SP)['prix_cents'] === null && (int) commandeBase($idM)['total_cents'] === 3500, 'prix retiré : les réservations déjà chiffrées ne bougent pas', $r);
+$activiteSP = array_column($chef->get('journal', ['entite' => 'livre', 'entite_id' => $SP])['json']['entrees'] ?? [], 'texte');
+verifier(preg_grep('/retiré, prix à confirmer/u', $activiteSP) !== [], 'journal : prix retiré', $activiteSP);
+
+file_put_contents($csv, "\xEF\xBB\xBFTitre;Auteur;Prix\r\nImporté sans prix;Marc Nouveau;\r\n");
+$r = $chef->multipart('livres/import/apercu', [], ['fichier' => [$csv, 'text/csv', 'import.csv']]);
+$donneesImport = $r['json']['lignes'][0] ?? [];
+$r = $chef->post('livres/import/valider', ['cle_idempotence' => Securite::uuid(), 'lignes' => [$donneesImport['donnees'] ?? []]]);
+$importe = $base->ligne("SELECT prix_cents FROM lib_livres WHERE titre = 'Importé sans prix'");
+verifier(($donneesImport['erreurs'] ?? ['x']) === [] && $r['statut'] === 200 && $importe !== null && $importe['prix_cents'] === null, 'import CSV : case du prix vide acceptée', [$donneesImport, $r]);
+
 /* ------------------------------------------------------------------ bilan */
 
 echo "\n{$reussis} vérification(s) réussie(s), {$echecs} échec(s).\n";

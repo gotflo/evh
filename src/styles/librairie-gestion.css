@@ -1491,6 +1491,8 @@ a.g-liste-item:hover .g-liste-item-titre { color: var(--g-teal); }
 .g-cellule { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
 .g-cellule-titre { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; font-weight: 500; overflow-wrap: anywhere; }
 .g-cellule-sous { font-size: 0.82rem; color: var(--g-texte-doux); overflow-wrap: anywhere; }
+/* Montants et quantités : jamais coupés au milieu d'un mot. */
+.g-cellule-titre.g-nombre { flex-wrap: nowrap; white-space: nowrap; }
 .g-message-non-lu {
   display: inline-flex; align-items: center; gap: 0.2rem;
   padding: 0.05rem 0.45rem; border-radius: 999px;
@@ -1802,7 +1804,8 @@ a.g-liste-item:hover .g-liste-item-titre { color: var(--g-teal); }
   overflow: hidden;
 }
 .g-tuile-auteur { font-size: 0.8rem; color: var(--g-texte-doux); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.g-tuile-bas { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-top: 0.25rem; }
+.g-tuile-bas { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.5rem; margin-top: 0.25rem; }
+.g-tuile-bas .g-nombre { white-space: nowrap; }
 .g-tuile-dispo { font-size: 0.78rem; color: var(--g-texte-pale); white-space: nowrap; }
 .g-tuile-compte {
   position: absolute;
@@ -1824,6 +1827,12 @@ a.g-liste-item:hover .g-liste-item-titre { color: var(--g-teal); }
 .g-caisse-ticket { display: flex; flex-direction: column; gap: 0.9rem; }
 .g-caisse-ticket .g-carte-entete { margin-bottom: 0; }
 .g-caisse-ticket-lignes .g-panier-ligne:first-child { border-top: 0; }
+/* Le ticket est étroit : titre sur toute la largeur, quantité et montant dessous. */
+.g-caisse-ticket-lignes .g-panier-ligne { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.5rem 0.75rem; }
+.g-caisse-ticket-lignes .g-panier-ligne > :first-child { grid-row: 1 / span 2; align-self: start; }
+.g-caisse-ticket-lignes .g-panier-ligne-textes { grid-column: 2 / -1; }
+.g-caisse-ticket-lignes .g-quantiteur { grid-column: 2; justify-self: start; }
+.g-caisse-ticket-lignes .g-panier-ligne-total { grid-column: 3; grid-row: 2; }
 .g-ticket-vide { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: 1.5rem 0.5rem; text-align: center; color: var(--g-texte-doux); }
 .g-ticket-vide .icone { color: var(--g-teal); }
 .g-ticket-totaux { padding-top: 0.75rem; border-top: 1px dashed #cdd9d8; }

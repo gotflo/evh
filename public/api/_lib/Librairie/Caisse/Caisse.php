@@ -190,7 +190,7 @@ final class Caisse
             'collection' => $l['collection'],
             'tome' => $l['tome'] === null ? null : (int) $l['tome'],
             'isbn' => $l['isbn'],
-            'prix_cents' => (int) $l['prix_cents'],
+            'prix_cents' => Catalogue::prix($l),
             'disponible' => Catalogue::disponible($l),
             'suivi_stock' => (int) $l['suivi_stock'] === 1,
             'couverture' => Couvertures::objet($l),
@@ -295,8 +295,17 @@ final class Caisse
                 ];
                 continue;
             }
-            $prix = $demande['prix'] ?? (int) $livre['prix_cents'];
-            if ($prix !== (int) $livre['prix_cents']) {
+            $habituel = Catalogue::prix($livre);
+            $prix = $demande['prix'] ?? $habituel;
+            if ($prix === null) {
+                $problemes[] = [
+                    'livre_id' => $livreId,
+                    'disponible' => $disponible,
+                    'message' => '« ' . $livre['titre'] . ' » n\'a pas encore de prix : entrez-le dans la fiche du livre avant de le vendre.',
+                ];
+                continue;
+            }
+            if ($prix !== $habituel) {
                 $prixModifies++;
             }
             $demandes[$livreId]['prix'] = $prix;
@@ -304,7 +313,7 @@ final class Caisse
         }
         if ($problemes !== []) {
             throw ErreurHttp::conflit(
-                count($problemes) === 1 ? $problemes[0]['message'] : 'Certains livres du ticket ne sont plus disponibles en quantité suffisante.',
+                count($problemes) === 1 ? $problemes[0]['message'] : 'Certains livres du ticket ne peuvent pas être vendus : vérifiez les quantités et les prix.',
                 'stock',
                 ['lignes' => $problemes]
             );

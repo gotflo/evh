@@ -3,7 +3,7 @@
 // duplication, import d'un fichier CSV.
 
 import { h, remplacer } from '../../librairie/commun/dom.js';
-import { prix, normaliser, pluriel } from '../../librairie/commun/format.js';
+import { prix, prixOuConfirmer, normaliser, pluriel } from '../../librairie/commun/format.js';
 import { DISPONIBILITE, STATUT_LIVRE } from '../../librairie/commun/libelles.js';
 import {
   obtenir, poster, televerser, Operation,
@@ -118,7 +118,7 @@ export function monter(conteneur, { params }) {
   function stockTexte(l) {
     if (!l.suivi_stock) return cellule('Non suivi', 'Vendu sans compter le stock');
     const sous = [l.stock_reserve ? `${l.stock_reserve} réservé${l.stock_reserve > 1 ? 's' : ''}` : null, l.en_attente ? `${l.en_attente} en attente` : null].filter(Boolean).join(', ');
-    return cellule(`${l.disponible ?? 0} disponible${(l.disponible ?? 0) > 1 ? 's' : ''}`, sous || `${l.stock_physique ?? 0} sur les tablettes`);
+    return cellule(`${l.disponible ?? 0} disponible${(l.disponible ?? 0) > 1 ? 's' : ''}`, sous || `${l.stock_physique ?? 0} sur les tablettes`, { classeTitre: 'g-nombre' });
   }
 
   function actionsLivre(l) {
@@ -165,7 +165,7 @@ export function monter(conteneur, { params }) {
           cle: 'prix',
           titre: 'Prix',
           droite: true,
-          rendu: (l) => cellule(prix(l.prix_cents), l.prix_barre_cents ? `au lieu de ${prix(l.prix_barre_cents)}` : '', { classeTitre: 'g-nombre' }),
+          rendu: (l) => cellule(prixOuConfirmer(l.prix_cents, 'À confirmer'), l.prix_barre_cents ? `au lieu de ${prix(l.prix_barre_cents)}` : '', { classeTitre: 'g-nombre' }),
         },
         { cle: 'dispo', titre: 'En ligne', rendu: (l) => pastilleDispo(l.disponibilite, l.restants) },
         { cle: 'stock', titre: 'Stock', rendu: stockTexte },

@@ -8,7 +8,7 @@ import { demarrerPouls } from './commun/pouls.js';
 import { icone } from './commun/icones.js';
 import { pluriel } from './commun/format.js';
 import {
-  TRIS, DISPOS, lireEtat, ecrireEtat, etatVide, appliquer, nombreFiltres, rechercheActive, nouveautes, aParaitre,
+  TRIS, trisPossibles, DISPOS, lireEtat, ecrireEtat, etatVide, appliquer, nombreFiltres, rechercheActive, nouveautes, aParaitre,
 } from './catalogue-filtres.js';
 import { majListe } from './listes.js';
 import { couverture } from './couverture.js';
@@ -46,6 +46,14 @@ function remplirOptions(select, valeurs, toutes) {
     h('option', { value: '', text: toutes }),
     valeurs.map(([valeur, texte]) => h('option', { value: valeur, text: texte })));
   select.value = valeurs.some(([v]) => v === choisie) ? choisie : '';
+}
+
+/** Le tri par prix n'est proposé que si des prix sont affichés. */
+function remplirTris(livres) {
+  const tris = trisPossibles(livres);
+  remplacer(selects.tri, tris.map(([valeur, texte]) => h('option', { value: valeur, text: texte })));
+  if (!tris.some(([valeur]) => valeur === etat.tri)) etat = { ...etat, tri: etatVide().tri };
+  selects.tri.value = etat.tri;
 }
 
 // Texte indicatif de la recherche : la version longue serait coupée sur un téléphone.
@@ -232,6 +240,7 @@ function remplirFiltres() {
   $('groupe-categorie').hidden = !categories.length;
   $('groupe-auteur').hidden = auteurs.length < 2;
   $('groupe-collection').hidden = !collections.length;
+  remplirTris(catalogue.livres ?? []);
   ecrireOutils();
 }
 

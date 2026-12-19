@@ -237,9 +237,9 @@ final class Gabarits
                 'Mode : ' . ucfirst(self::MODES[$p['mode']] ?? $p['mode']),
                 'Date : ' . self::date((string) $p['recu_le']),
                 'Commande : ' . $c['reference'],
-                'Total de la commande : ' . self::prix(Commandes::du($c, $lignes)),
+                'Total de la commande : ' . (Commandes::sansPrix($lignes) ? 'à confirmer' : self::prix(Commandes::du($c, $lignes))),
                 'Déjà payé : ' . self::prix((int) $c['paye_cents']),
-                'Reste à payer : ' . self::prix($reste),
+                'Reste à payer : ' . (Commandes::sansPrix($lignes) ? 'à confirmer' : self::prix($reste)),
             ]],
             ['bouton', $this->lienSuivi($c), 'Voir ma commande'],
             ['petit', self::FISCAL],
@@ -593,6 +593,12 @@ final class Gabarits
     private function consignesPaiement(array $c): array
     {
         $reglages = $this->ctx->reglages();
+        if (Commandes::sansPrix($this->ctx->commandes()->lignes((int) $c['id']))) {
+            return [
+                'Le prix n\'est pas encore fixé : il n\'y a rien à payer pour l\'instant.',
+                'Vous verrez le montant sur la page de suivi de votre commande dès qu\'il sera connu.',
+            ];
+        }
         if ($c['paiement_prevu'] === 'interac' && $reglages->interacActif()) {
             $interac = $reglages->tous()['paiement']['interac'];
 
@@ -610,7 +616,11 @@ final class Gabarits
 
     private function phrasePaiement(array $c): string
     {
-        $reste = max(0, Commandes::du($c, $this->ctx->commandes()->lignes((int) $c['id'])) - (int) $c['paye_cents']);
+        $lignes = $this->ctx->commandes()->lignes((int) $c['id']);
+        if (Commandes::sansPrix($lignes)) {
+            return 'Le prix n\'est pas encore fixé : l\'équipe vous le confirmera au plus tard au moment du retrait.';
+        }
+        $reste = max(0, Commandes::du($c, $lignes) - (int) $c['paye_cents']);
         if ($reste === 0) {
             return 'Votre commande est déjà payée. Merci.';
         }
@@ -624,7 +634,7 @@ final class Gabarits
     /** @return list<array{0: string, 1: string}> */
     private function totaux(array $c): array
     {
-        return [['Total', self::prix((int) $c['total_cents'])]];
+        return [['Total', Commandes::sansPrix($this->ctx->commandes()->lignes((int) $c['id'])) ? 'À confirmer' : self::prix((int) $c['total_cents'])]];
     }
 
     /**
@@ -640,7 +650,7 @@ final class Gabarits
             $resultat[] = [
                 Catalogue::titreAvecSerie($l),
                 ($l['auteur'] ? $l['auteur'] . ', ' : '') . $q . ' exemplaire' . ($q > 1 ? 's' : ''),
-                self::prix($q * (int) $l['prix_unitaire_cents']),
+                $l['prix_unitaire_cents'] === null ? 'Prix à confirmer' : self::prix($q * (int) $l['prix_unitaire_cents']),
             ];
         }
 

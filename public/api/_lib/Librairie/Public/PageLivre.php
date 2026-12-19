@@ -164,9 +164,10 @@ final class PageLivre
             'image' => $image,
             'description' => $description,
             'url' => $url,
-            'offers' => [
+            // Pas d'offre sans prix : Google l'exige, et 0 $ serait faux.
+            'offers' => $carte['prix_cents'] === null ? null : [
                 '@type' => 'Offer',
-                'price' => number_format(((int) $livre['prix_cents']) / 100, 2, '.', ''),
+                'price' => number_format($carte['prix_cents'] / 100, 2, '.', ''),
                 'priceCurrency' => 'CAD',
                 'availability' => self::DISPONIBILITES[$carte['disponibilite']] ?? 'https://schema.org/InStock',
                 'url' => $url,

@@ -885,6 +885,20 @@ verifier(($vitrine['entetes']['content-security-policy'] ?? '') === ($fiche['ent
 $r = $visiteur->get($public('sitemap'));
 verifier($r['statut'] === 200 && str_contains($r['brut'], $origine . '/librairie/titre-special</loc>') && !str_contains($r['brut'], 'livre-brouillon'), 'plan du site : fiches publiées seulement');
 
+// Livre sans prix : « Prix à confirmer », réservable, jamais 0,00 $.
+$sansPrix = $base->inserer('lib_livres', ['slug' => 'livre-sans-prix', 'titre' => 'Livre sans prix', 'auteur_id' => $auteurId, 'prix_cents' => null, 'statut' => 'publie', 'suivi_stock' => 1, 'precommande_ouverte' => 1, 'cree_le' => $maintenant, 'modifie_le' => $maintenant, 'publie_le' => $maintenant]);
+$r = $visiteur->get('/librairie/livre-sans-prix');
+verifier($r['statut'] === 200 && !str_contains($r['brut'], '"offers"') && str_contains($fiche['brut'], '"offers"'), 'fiche sans prix : pas d\'offre dans les données pour Google');
+$r = $visiteur->post($public('panier'), ['lignes' => [['livre_id' => $sansPrix, 'quantite' => 2], ['livre_id' => $special, 'quantite' => 1]]]);
+$lignes = array_column($r['json']['lignes'] ?? [], null, 'livre_id');
+verifier($r['statut'] === 200 && array_key_exists('prix_unitaire_cents', $lignes[$sansPrix] ?? []) && $lignes[$sansPrix]['prix_unitaire_cents'] === null && $lignes[$sansPrix]['total_cents'] === null
+    && $lignes[$sansPrix]['quantite_ok'] === 2 && $lignes[$sansPrix]['livre']['prix_cents'] === null && $r['json']['prix_a_confirmer'] === true && $r['json']['total_cents'] === 2500,
+    'panier : prix à confirmer, réservation possible, total des seuls prix connus', $r['json'] ?? null);
+oublierTentatives();
+$r = $visiteur->post($public('commande'), corpsCommande(adresse('sansprix'), [['livre_id' => $sansPrix, 'quantite' => 1]]));
+verifier($r['statut'] === 201 && ($r['json']['commande']['prix_a_confirmer'] ?? false) === true && ($r['json']['commande']['lignes'][0]['prix_unitaire_cents'] ?? 'x') === 'x',
+    'réservation en ligne d\'un livre sans prix : 201', $r['json'] ?? null);
+
 /* ------------------------------------------------------------------ 12. rafales et protections du socle */
 
 scenario('12. Requêtes simultanées, verrous et protections du socle');

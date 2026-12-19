@@ -3,7 +3,7 @@
 
 import { h, remplacer } from '../../librairie/commun/dom.js';
 import { icone } from '../../librairie/commun/icones.js';
-import { prix, relatif, dateHeure, pluriel } from '../../librairie/commun/format.js';
+import { prix, totalOuConfirmer, relatif, dateHeure, pluriel } from '../../librairie/commun/format.js';
 import { STATUT_PAIEMENT, CANAL } from '../../librairie/commun/libelles.js';
 import { obtenir, poster } from '../api.js';
 import { peut, poulsMaintenant } from '../etat.js';
@@ -68,7 +68,7 @@ export function colonnesCommandes({ retrait = true } = {}) {
       cle: 'total',
       titre: 'Total',
       droite: true,
-      rendu: (c) => cellule(prix(c.total_cents), c.reste_cents > 0 && c.statut !== 'annulee' ? `Reste ${prix(c.reste_cents)}` : '', { classeTitre: 'g-nombre' }),
+      rendu: (c) => cellule(totalOuConfirmer(c), !c.prix_a_confirmer && c.reste_cents > 0 && c.statut !== 'annulee' ? `Reste ${prix(c.reste_cents)}` : '', { classeTitre: 'g-nombre' }),
     },
     { cle: 'paiement', titre: 'Paiement', rendu: (c) => pastillePaiement(c.statut_paiement, { annulee: c.statut === 'annulee' }) },
     { cle: 'statut', titre: 'Étape', rendu: (c) => pastilleCommande(c.statut, { partiePrete: c.partie_prete }) },

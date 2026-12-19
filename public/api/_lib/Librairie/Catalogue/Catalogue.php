@@ -51,6 +51,12 @@ final class Catalogue
         return rtrim(substr($texte, 0, 190), '-');
     }
 
+    /** Prix de vente en cents, ou null tant que l'équipe ne l'a pas fixé. */
+    public static function prix(array $livre): ?int
+    {
+        return $livre['prix_cents'] === null ? null : (int) $livre['prix_cents'];
+    }
+
     /** Exemplaires disponibles (physique moins réservé). */
     public static function disponible(array $livre): int
     {
@@ -137,7 +143,7 @@ final class Catalogue
                 'nom' => $livre['categorie_nom'],
                 'slug' => $livre['categorie_slug'],
             ],
-            'prix_cents' => (int) $livre['prix_cents'],
+            'prix_cents' => self::prix($livre),
             'prix_barre_cents' => $livre['prix_barre_cents'] === null ? null : (int) $livre['prix_barre_cents'],
             'couverture' => Couvertures::objet($livre),
             'date_sortie' => $livre['date_sortie'],

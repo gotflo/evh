@@ -84,7 +84,8 @@ CREATE TABLE IF NOT EXISTS lib_livres (
   format               VARCHAR(60)       NULL,
   date_sortie          DATE              NULL,
   description          TEXT              NULL,
-  prix_cents           INT UNSIGNED      NOT NULL,
+  -- NULL : prix pas encore fixé (« Prix à confirmer » sur le site).
+  prix_cents           INT UNSIGNED      NULL,
   prix_barre_cents     INT UNSIGNED      NULL,
   cout_moyen_cents     INT UNSIGNED      NOT NULL DEFAULT 0,
   stock_physique       INT               NOT NULL DEFAULT 0,
@@ -219,7 +220,9 @@ CREATE TABLE IF NOT EXISTS lib_commande_lignes (
   livre_id              INT UNSIGNED      NOT NULL,
   titre                 VARCHAR(200)      NOT NULL,
   auteur                VARCHAR(120)      NULL,
-  prix_unitaire_cents   INT               NOT NULL,
+  -- NULL : livre réservé avant que son prix soit fixé ; rempli quand
+  -- l'équipe met le prix dans la fiche du livre.
+  prix_unitaire_cents   INT               NULL,
   quantite              SMALLINT UNSIGNED NOT NULL,
   quantite_allouee      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   quantite_remise       SMALLINT UNSIGNED NOT NULL DEFAULT 0,

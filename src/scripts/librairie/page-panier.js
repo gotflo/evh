@@ -7,7 +7,7 @@ import { h, remplacer, differer } from './commun/dom.js';
 import { lire, envoyer, uuid, adresse } from './commun/http.js';
 import { demarrerPouls } from './commun/pouls.js';
 import { icone } from './commun/icones.js';
-import { prix, pluriel } from './commun/format.js';
+import { prix, prixOuConfirmer, totalOuConfirmer, pluriel } from './commun/format.js';
 import { PAIEMENT_PREVU } from './commun/libelles.js';
 import { panier } from './panier.js';
 import { corpsLignes, avertissementTitre } from './panier-etat.js';
@@ -209,6 +209,8 @@ function noteReglement() {
   return 'Rien à payer maintenant : vous réglez en récupérant vos livres.';
 }
 
+const montantLigne = (l) => prixOuConfirmer(Number.isInteger(l.apercu.prix_cents) ? l.apercu.prix_cents * l.quantite : null, 'À confirmer');
+
 function afficherResume() {
   const lignes = panier.lignes();
   const reponse = panier.reponseServeur();
@@ -225,7 +227,7 @@ function afficherResume() {
       h('div', { class: 'lib-resume-couv', 'aria-hidden': 'true' },
         couverture({ id: l.livre_id, titre: l.apercu.titre, auteur: l.apercu.auteur, couverture: l.apercu.couverture }, { sizes: '44px' })),
       h('span', { class: 'lib-resume-titre' }, l.apercu.titre, h('span', { class: 'lib-resume-qte', text: ` x ${l.quantite}` })),
-      h('span', { class: 'lib-resume-prix', text: prix((l.apercu.prix_cents ?? 0) * l.quantite) })))) : null,
+      h('span', { class: 'lib-resume-prix', text: montantLigne(l) })))) : null,
     blocTotaux(lignes, reponse),
     reponse?.mixte ? noteMixte() : null,
     erreurVerification ? h('p', { class: 'lib-pied-note', text: 'Les prix n\'ont pas pu être vérifiés pour le moment. Ils le seront à la confirmation.' }) : null,
@@ -424,7 +426,7 @@ function afficherRecap() {
     blocRecap(`Vos livres (${pluriel(lignes.reduce((n, l) => n + l.quantite, 0), 'exemplaire')})`,
       h('ul', { class: 'lib-recap-livres' }, lignes.map((l) => h('li', {},
         h('span', { text: `${l.apercu.titre} x ${l.quantite}` }),
-        h('span', { text: prix((l.apercu.prix_cents ?? 0) * l.quantite) })))),
+        h('span', { text: montantLigne(l) })))),
       'panier'));
 }
 
@@ -581,13 +583,19 @@ function afficherConfirmation({ reponse, client, paiement }) {
           h('li', {}, 'Vous la récupérez : ', h('strong', { text: retrait?.libelle ?? '' }), retrait?.details ? `, ${retrait.details}` : '', '.'))),
       h('section', { class: 'lib-carte-verre' },
         h('h3', { class: 'lib-carte-titre', text: 'Paiement' }),
-        h('p', {}, 'Total de la commande : ', h('strong', { text: prix(commande.total_cents) })),
-        paiementInterac
+        h('p', {}, 'Total de la commande : ', h('strong', { text: totalOuConfirmer(commande) })),
+        commande.prix_a_confirmer
+          ? h('p', { text: 'Rien à payer pour l\'instant : le montant apparaîtra sur la page de suivi dès qu\'il sera fixé.' })
+          : null,
+        !commande.prix_a_confirmer && paiementInterac
           ? [
             blocInterac(commande.interac, commande.reste_cents ?? commande.total_cents),
             reglages?.paiement?.interac?.consignes ? h('p', { class: 'lib-pied-note', text: reglages.paiement.interac.consignes }) : null,
           ]
-          : h('p', { text: modes ? `Vous réglez sur place en récupérant vos livres : ${modes}.` : 'Vous réglez sur place en récupérant vos livres.' }))));
+          : null,
+        !paiementInterac
+          ? h('p', { text: modes ? `Vous réglez sur place en récupérant vos livres : ${modes}.` : 'Vous réglez sur place en récupérant vos livres.' })
+          : null)));
   zone.hidden = false;
   zone.focus();
   window.scrollTo({ top: 0 });

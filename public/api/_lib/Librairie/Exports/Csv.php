@@ -205,7 +205,7 @@ final class Csv
             array_map(static fn (array $l) => [
                 Catalogue::titreAvecSerie($l), (string) ($l['auteur_nom'] ?? ''), (string) ($l['isbn'] ?? ''), $statuts[$l['statut']] ?? $l['statut'],
                 (int) $l['suivi_stock'] === 1 ? 'oui' : 'non', (int) $l['stock_physique'], (int) $l['stock_reserve'], Catalogue::disponible($l),
-                (int) $l['seuil_alerte'], self::montant((int) $l['prix_cents']), self::montant((int) $l['cout_moyen_cents']),
+                (int) $l['seuil_alerte'], $l['prix_cents'] === null ? '' : self::montant((int) $l['prix_cents']), self::montant((int) $l['cout_moyen_cents']),
                 self::montant((int) $l['suivi_stock'] === 1 ? max(0, (int) $l['stock_physique']) * (int) $l['cout_moyen_cents'] : 0),
             ], $livres),
         ];
@@ -249,15 +249,18 @@ final class Csv
         return [
             $entetes,
             array_map(function (array $c) use ($statuts, $paiements, $lignesParCommande, $coordonnees): array {
-                $du = Commandes::du($c, $lignesParCommande[(int) $c['id']] ?? []);
+                $lignes = $lignesParCommande[(int) $c['id']] ?? [];
+                $du = Commandes::du($c, $lignes);
+                // Prix pas encore fixé : case « à confirmer » plutôt qu'un total faux.
+                $sansPrix = Commandes::sansPrix($lignes);
                 $contact = $coordonnees ? [(string) ($c['client_courriel'] ?? ''), (string) ($c['client_telephone'] ?? '')] : [];
 
                 return [
                     $c['reference'], substr((string) $c['cree_le'], 0, 16), self::canal($c['canal']), $statuts[$c['statut']] ?? $c['statut'],
                     $paiements[$c['statut_paiement']] ?? $c['statut_paiement'], $this->nomClient($c), ...$contact,
-                    (int) $c['exemplaires'], self::montant((int) $c['sous_total_cents']),
-                    self::montant((int) $c['rabais_cents']), self::montant((int) $c['total_cents']), self::montant((int) $c['paye_cents']),
-                    self::montant($c['statut'] === Commandes::ANNULEE ? 0 : max(0, $du - (int) $c['paye_cents'])),
+                    (int) $c['exemplaires'], $sansPrix ? 'à confirmer' : self::montant((int) $c['sous_total_cents']),
+                    self::montant((int) $c['rabais_cents']), $sansPrix ? 'à confirmer' : self::montant((int) $c['total_cents']), self::montant((int) $c['paye_cents']),
+                    $sansPrix ? 'à confirmer' : self::montant($c['statut'] === Commandes::ANNULEE ? 0 : max(0, $du - (int) $c['paye_cents'])),
                 ];
             }, $commandes),
         ];

@@ -3,7 +3,7 @@
 
 import { h, remplacer } from '../../librairie/commun/dom.js';
 import { icone } from '../../librairie/commun/icones.js';
-import { prix, normaliser, pluriel } from '../../librairie/commun/format.js';
+import { prix, prixOuConfirmer, normaliser, pluriel } from '../../librairie/commun/format.js';
 import { PAIEMENT_PREVU } from '../../librairie/commun/libelles.js';
 import { obtenir, Operation } from '../api.js';
 import { peut, reglagesPublics, poulsMaintenant } from '../etat.js';
@@ -96,7 +96,7 @@ export function monter(conteneur) {
         couvertureMini(l.couverture, l.titre),
         h('span', { class: 'g-livre-cellule-textes' }, h('span', { class: 'g-livre-cellule-titre' }, titreAvecSerie(l)), h('span', { class: 'g-livre-cellule-auteur' }, l.auteur?.nom || '')),
         pastilleDispo(l.disponibilite, l.restants),
-        h('span', { class: 'g-fort g-nombre' }, prix(l.prix_cents)),
+        h('span', { class: 'g-fort g-nombre' }, prixOuConfirmer(l.prix_cents, 'À confirmer')),
         icone('plus', { taille: 18 })))
         : h('p', { class: 'g-secondaire g-resultats-vide' }, 'Aucun livre publié ne correspond.'));
     }
@@ -135,7 +135,7 @@ export function monter(conteneur) {
           couvertureMini(livre.couverture, livre.titre),
           h('div', { class: 'g-panier-ligne-textes' },
             h('p', { class: 'g-livre-cellule-titre' }, titreAvecSerie(livre)),
-            h('p', { class: 'g-livre-cellule-auteur' }, `${prix(livre.prix_cents)} l'unité`),
+            h('p', { class: 'g-livre-cellule-auteur' }, Number.isFinite(livre.prix_cents) ? `${prix(livre.prix_cents)} l'unité` : 'Prix à confirmer'),
             attente > 0
               ? h('p', { class: refusee ? 'g-champ-erreur' : 'g-secondaire' }, refusee
                 ? `Il ne reste que ${tout} exemplaire${tout > 1 ? 's' : ''}, et ce livre n'accepte pas les précommandes.`
@@ -147,13 +147,13 @@ export function monter(conteneur) {
             else ligne.quantite = n;
             dessinerLignes();
           }, livre.titre),
-          h('span', { class: 'g-fort g-nombre g-panier-ligne-total' }, prix(livre.prix_cents * ligne.quantite)));
+          h('span', { class: 'g-fort g-nombre g-panier-ligne-total' }, Number.isFinite(livre.prix_cents) ? prix(livre.prix_cents * ligne.quantite) : ''));
       }));
       const brut = sousTotal([...lignes.values()].map((l) => ({ prix_unitaire_cents: l.livre.prix_cents, quantite: l.quantite })));
       remplacer(zoneTotal,
         h('dl', { class: 'g-definitions' },
           h('dt', { class: 'g-total' }, `Total (${pluriel([...lignes.values()].reduce((t, l) => t + l.quantite, 0), 'livre')})`),
-          h('dd', { class: 'g-total' }, prix(brut))));
+          h('dd', { class: 'g-total' }, [...lignes.values()].some((l) => !Number.isFinite(l.livre.prix_cents)) ? 'À confirmer' : prix(brut))));
     }
 
     /* Client déjà connu : recherche dans les fiches pour remplir les champs. */

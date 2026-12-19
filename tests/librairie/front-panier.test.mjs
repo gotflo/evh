@@ -127,6 +127,17 @@ test('la vérification du serveur corrige le panier et l\'explique', () => {
   assert.equal(memesLignes(corrigees, corrigees.map((l) => ({ ...l }))), true);
 });
 
+test('prix retiré depuis l\'ajout au panier : « à confirmer », sans garder l\'ancien prix', () => {
+  const lignes = ajouterLigne([], livre(1), 2).lignes;
+  const { lignes: corrigees, messages } = appliquerRevalidation(lignes, {
+    lignes: [{ livre_id: 1, quantite: 2, quantite_ok: 2, reservee: 0, en_attente: 2, prix_unitaire_cents: null, total_cents: null, livre: livre(1, { prix_cents: null }), avertissement: null }],
+  });
+  assert.equal(corrigees[0].apercu.prix_cents, null);
+  assert.equal(corrigees[0].quantite, 2);
+  assert.deepEqual(messages, ['Le prix de « Livre 1 » est à confirmer pour le moment.']);
+  assert.equal(sousTotalEstime(corrigees), 0);
+});
+
 test('un avertissement du serveur nomme toujours le livre concerné', () => {
   assert.equal(avertissementTitre('Le fruit', 'Ce livre est épuisé pour le moment.', 'Nous l\'avons retiré de votre panier.'),
     '« Le fruit » : ce livre est épuisé pour le moment. Nous l\'avons retiré de votre panier.');

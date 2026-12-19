@@ -1042,6 +1042,10 @@ body.lib-sans-defilement { overflow: hidden; }
 .lib-prix--grand .lib-prix-actuel { font-size: 1.7rem; font-weight: 600; }
 .lib-prix--grand .lib-prix-barre { font-size: 1rem; }
 
+/* Prix pas encore fixé : une information, pas un montant. */
+.lib-prix--attente .lib-prix-actuel { font-size: 0.9rem; font-weight: 500; color: var(--text-muted); }
+.lib-prix--attente.lib-prix--grand .lib-prix-actuel { font-size: 1.1rem; }
+
 .lib-dispo {
   display: flex;
   align-items: flex-start;
@@ -1638,6 +1642,8 @@ a.lib-cmd-ligne-titre { padding-block: 0.7rem; margin-block: -0.7rem; }
   white-space: nowrap;
 }
 
+.lib-ligne-total--attente { font-size: 0.9rem; font-weight: 500; color: var(--text-muted); }
+
 .lib-ligne-retirer {
   display: inline-flex;
   align-items: center;
@@ -2080,7 +2086,7 @@ a.lib-cmd-ligne-titre { padding-block: 0.7rem; margin-block: -0.7rem; }
   color: var(--text-soft);
 }
 
-.lib-recap-tete .lib-lien-bouton { min-height: 36px; font-size: 0.86rem; }
+.lib-recap-tete .lib-lien-bouton { flex: none; min-height: 36px; font-size: 0.86rem; white-space: nowrap; }
 .lib-recap-note { white-space: pre-line; }
 .lib-recap-livres { list-style: none; display: grid; gap: 0.35rem; }
 .lib-recap-livres li { display: flex; justify-content: space-between; gap: 1rem; }

@@ -9,6 +9,7 @@ import {
   etatVide,
   filtrer,
   trier,
+  trisPossibles,
   appliquer,
   nombreFiltres,
   rechercheActive,
@@ -73,6 +74,13 @@ test('tris : nouveautés, titre (numérique), prix, date de sortie', () => {
   assert.deepEqual(ids(trier(LIVRES, 'titre')), [2, 1, 5, 4, 3]);
   assert.deepEqual(ids(trier(LIVRES, 'prix_croissant')), [2, 1, 5, 4, 3]);
   assert.deepEqual(ids(trier(LIVRES, 'prix_decroissant')), [3, 4, 5, 2, 1]);
+  // Un livre sans prix passe à la fin, dans les deux sens.
+  const avecSansPrix = [{ ...LIVRES[0], id: 9, prix_cents: null }, ...LIVRES];
+  assert.equal(ids(trier(avecSansPrix, 'prix_croissant')).at(-1), 9);
+  assert.equal(ids(trier(avecSansPrix, 'prix_decroissant')).at(-1), 9);
+  const proposes = (livres) => trisPossibles(livres).some(([cle]) => cle.startsWith('prix_'));
+  assert.equal(proposes(avecSansPrix), true);
+  assert.equal(proposes([avecSansPrix[0]]), false);
   assert.deepEqual(ids(trier(LIVRES, 'sortie')), [4, 1, 3, 2, 5]);
   assert.deepEqual(ids(appliquer(LIVRES, { ...etatVide(), collection: 'Boost', tri: 'titre' })), [2, 1]);
   assert.deepEqual(ids(LIVRES), [1, 2, 3, 4, 5], 'le tri ne modifie pas la liste reçue');

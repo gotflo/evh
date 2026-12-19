@@ -99,7 +99,7 @@ final class Creation
                 'quantite_ok' => 0,
                 'reservee' => 0,
                 'en_attente' => 0,
-                'prix_unitaire_cents' => 0,
+                'prix_unitaire_cents' => null,
                 'livre' => $livre,
                 'probleme' => null,
                 'avertissement' => null,
@@ -113,7 +113,7 @@ final class Creation
                 continue;
             }
 
-            $ligne['prix_unitaire_cents'] = (int) $livre['prix_cents'];
+            $ligne['prix_unitaire_cents'] = Catalogue::prix($livre);
             $disponibilite = Catalogue::disponibilite($livre);
             $dispo = max(0, Catalogue::disponible($livre));
             $suivi = (int) $livre['suivi_stock'] === 1;
@@ -173,9 +173,12 @@ final class Creation
         $sousTotal = 0;
         $avecReserve = false;
         $avecAttente = false;
+        $sansPrix = false;
         foreach ($this->evaluer($demandes, $livres) as $ligne) {
-            $total = $ligne['quantite_ok'] * $ligne['prix_unitaire_cents'];
-            $sousTotal += $total;
+            $prix = $ligne['prix_unitaire_cents'];
+            $total = $prix === null ? null : $ligne['quantite_ok'] * $prix;
+            $sousTotal += $total ?? 0;
+            $sansPrix = $sansPrix || ($prix === null && $ligne['quantite_ok'] > 0);
             $avecReserve = $avecReserve || $ligne['reservee'] > 0;
             $avecAttente = $avecAttente || $ligne['en_attente'] > 0;
             $lignes[] = [
@@ -195,6 +198,7 @@ final class Creation
             'sous_total_cents' => $sousTotal,
             'taxes' => [],
             'total_cents' => $sousTotal,
+            'prix_a_confirmer' => $sansPrix,
             'boutique_ouverte' => $this->ctx->reglages()->boutiqueOuverte(),
             'mixte' => $avecReserve && $avecAttente,
         ];
@@ -272,7 +276,8 @@ final class Creation
         $sousTotal = 0;
         $attente = false;
         foreach ($evaluees as $ligne) {
-            $sousTotal += $ligne['quantite_ok'] * $ligne['prix_unitaire_cents'];
+            // Prix pas encore fixé : compté à 0 d'ici là (Commandes::fixerPrix).
+            $sousTotal += $ligne['quantite_ok'] * ($ligne['prix_unitaire_cents'] ?? 0);
             $attente = $attente || $ligne['en_attente'] > 0;
         }
         $maintenant = Horloge::maintenant();

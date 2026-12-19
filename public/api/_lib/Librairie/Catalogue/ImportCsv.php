@@ -229,7 +229,7 @@ final class ImportCsv
 
         $prixCents = $brut['prix_cents'] ?? '';
         $candidat['prix_cents'] = $prixCents !== '' ? $prixCents : self::dollarsEnCents($brut['prix'] ?? '');
-        // Prix vide : la validation commune dit déjà « Ce champ est obligatoire ».
+        // Prix vide : le livre est créé sans prix (« Prix à confirmer »).
         if ($candidat['prix_cents'] === null && trim((string) ($brut['prix'] ?? '')) !== '') {
             $erreurs[] = 'Prix : montant illisible (exemple : 12,50).';
         }

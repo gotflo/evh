@@ -5,7 +5,7 @@
 import { h, remplacer, vider } from './commun/dom.js';
 import { lire, envoyer, definirJetonCsrf, surNonConnecte } from './commun/http.js';
 import { icone } from './commun/icones.js';
-import { prix, date, dateCourte, pluriel, courrielMasque } from './commun/format.js';
+import { prix, totalOuConfirmer, date, dateCourte, pluriel, courrielMasque } from './commun/format.js';
 import { DISPONIBILITE, libelle } from './commun/libelles.js';
 import { couverture } from './couverture.js';
 import { lienLivre } from './livre-infos.js';
@@ -362,7 +362,7 @@ function resumeCommande(commande) {
           h('strong', { text: commande.reference }),
           h('span', { text: `, le ${date(commande.cree_le)}` })),
         h('p', { class: 'lib-cmd-resume-titres', text: lignes.map((l) => l.titre).join(', ') }),
-        h('p', { class: 'lib-cmd-resume-meta', text: `${pluriel(exemplaires, 'livre')}, ${prix(commande.total_cents)}` }),
+        h('p', { class: 'lib-cmd-resume-meta', text: `${pluriel(exemplaires, 'livre')}, ${commande.prix_a_confirmer ? 'prix à confirmer' : prix(commande.total_cents)}` }),
         h('div', { class: 'lib-cmd-pastilles' },
           pastilleStatut(commande.statut),
           pastillePaiement(commande.statut_paiement),

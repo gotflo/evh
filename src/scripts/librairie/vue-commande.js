@@ -4,7 +4,7 @@
 
 import { h, remplacer, vider } from './commun/dom.js';
 import { icone } from './commun/icones.js';
-import { prix, date, dateCourte, dateHeure, heure, pluriel } from './commun/format.js';
+import { prix, prixOuConfirmer, totalOuConfirmer, date, dateCourte, dateHeure, heure, pluriel } from './commun/format.js';
 import { STATUT_COMMANDE, STATUT_PAIEMENT, MODE_PAIEMENT, PAIEMENT_PREVU, libelle } from './commun/libelles.js';
 import { couverture } from './couverture.js';
 import { lienLivre } from './livre-infos.js';
@@ -118,21 +118,28 @@ function lignes(commande) {
         ligne.auteur ? h('p', { class: 'lib-cmd-ligne-auteur', text: ligne.auteur }) : null,
         h('p', { class: 'lib-cmd-ligne-etat', text: etatLigne(ligne, commande) })),
       h('div', { class: 'lib-cmd-ligne-prix' },
-        h('span', { class: 'lib-cmd-ligne-qte', text: `${ligne.quantite} x ${prix(ligne.prix_unitaire_cents)}` }),
-        h('strong', { text: prix(ligne.total_cents) })));
+        Number.isInteger(ligne.prix_unitaire_cents)
+          ? [
+            h('span', { class: 'lib-cmd-ligne-qte', text: `${ligne.quantite} x ${prix(ligne.prix_unitaire_cents)}` }),
+            h('strong', { text: prix(ligne.total_cents) }),
+          ]
+          : h('span', { class: 'lib-cmd-ligne-qte', text: `${ligne.quantite > 1 ? `${ligne.quantite} exemplaires, p` : 'P'}rix à confirmer` })));
   }));
 }
 
 function totaux(commande) {
-  const rangs = [['Sous-total', commande.sous_total_cents]];
+  const sansPrix = Boolean(commande.prix_a_confirmer);
+  const rangs = sansPrix
+    ? (commande.sous_total_cents > 0 ? [['Prix déjà connus', commande.sous_total_cents]] : [])
+    : [['Sous-total', commande.sous_total_cents]];
   if (commande.rabais_cents > 0) rangs.push(['Rabais', -commande.rabais_cents]);
   return h('dl', { class: 'lib-cmd-totaux' },
     rangs.map(([nom, montant]) => h('div', { class: 'lib-totaux-ligne' }, h('dt', { text: nom }), h('dd', { text: prix(montant) }))),
-    h('div', { class: 'lib-totaux-ligne lib-totaux-ligne--total' }, h('dt', { text: 'Total' }), h('dd', { text: prix(commande.total_cents) })),
+    h('div', { class: 'lib-totaux-ligne lib-totaux-ligne--total' }, h('dt', { text: 'Total' }), h('dd', { text: totalOuConfirmer(commande) })),
     commande.paye_cents
       ? h('div', { class: 'lib-totaux-ligne' }, h('dt', { text: 'Déjà payé' }), h('dd', { text: prix(commande.paye_cents) }))
       : null,
-    commande.statut !== 'annulee' && commande.reste_cents > 0
+    commande.statut !== 'annulee' && !sansPrix && commande.reste_cents > 0
       ? h('div', { class: 'lib-totaux-ligne lib-totaux-ligne--reste' }, h('dt', { text: 'Reste à payer' }), h('dd', { text: prix(commande.reste_cents) }))
       : null);
 }
@@ -200,8 +207,8 @@ function recu(commande) {
       h('tbody', {}, (commande.lignes ?? []).map((l) => h('tr', {},
         h('td', { text: l.collection ? `${l.titre} (${l.tome ? `${l.collection}, tome ${l.tome}` : l.collection})` : l.titre }),
         h('td', { text: String(l.quantite - (l.quantite_annulee || 0)) }),
-        h('td', { text: prix(l.prix_unitaire_cents) }),
-        h('td', { text: prix(l.total_cents) }))))),
+        h('td', { text: prixOuConfirmer(l.prix_unitaire_cents, 'À confirmer') }),
+        h('td', { text: prixOuConfirmer(l.total_cents, 'À confirmer') }))))),
     totaux(commande),
     paiements(commande),
     h('p', {
@@ -281,11 +288,15 @@ export function creerVueCommande({ envoyerMessage, annuler, recommander }) {
       lignes(commande),
       commande.note_client ? h('p', { class: 'lib-cmd-note' }, h('strong', { text: 'Votre note : ' }), commande.note_client) : null);
 
-    const reste = commande.statut === 'annulee' ? 0 : commande.reste_cents;
+    const sansPrix = commande.statut !== 'annulee' && commande.prix_a_confirmer;
+    const reste = commande.statut === 'annulee' || sansPrix ? 0 : commande.reste_cents;
     remplacer(paiement,
       h('h2', { class: 'lib-carte-titre', id: 'lib-cmd-paiement-titre' }, icone('argent', { taille: 20 }), 'Paiement'),
       totaux(commande),
       paiements(commande),
+      sansPrix
+        ? h('p', { class: 'lib-cmd-prevu', text: 'Le prix n\'est pas encore fixé : il n\'y a rien à payer pour l\'instant. Le montant s\'affichera ici dès qu\'il sera connu.' })
+        : null,
       reste > 0 && commande.paiement_prevu === 'sur_place'
         ? h('p', { class: 'lib-cmd-prevu', text: `${libelle(PAIEMENT_PREVU, 'sur_place')} : vous réglez ${prix(reste)} en récupérant vos livres.` })
         : null,

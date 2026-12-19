@@ -28,3 +28,11 @@ CREATE TABLE IF NOT EXISTS lib_alerte_confirmations (
   KEY idx_lib_alerte_confirmations_cree_le (cree_le),
   CONSTRAINT fk_lib_alerte_confirmations_livre FOREIGN KEY (livre_id) REFERENCES lib_livres (id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------- 2026-12-19
+
+-- Livre sans prix (« Prix à confirmer ») : le prix devient facultatif, sur le
+-- livre et sur les lignes des commandes prises avant qu'il soit fixé. À passer
+-- AVANT le code qui en a besoin ; l'ancien code continue de fonctionner.
+ALTER TABLE lib_livres MODIFY prix_cents INT UNSIGNED NULL;
+ALTER TABLE lib_commande_lignes MODIFY prix_unitaire_cents INT NULL;

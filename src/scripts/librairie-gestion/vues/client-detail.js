@@ -3,7 +3,7 @@
 // Ouverte par le paramètre « client » de l'adresse, depuis n'importe quel écran.
 
 import { h, remplacer } from '../../librairie/commun/dom.js';
-import { prix, date, dateHeure, relatif, nombre, pluriel } from '../../librairie/commun/format.js';
+import { prix, totalOuConfirmer, date, dateHeure, relatif, nombre, pluriel } from '../../librairie/commun/format.js';
 import { obtenir, poster, ErreurApi } from '../api.js';
 import { peut } from '../etat.js';
 import { fermerTiroirs, ouvrirCommande } from '../routeur.js';
@@ -197,7 +197,7 @@ function dessinerCommandes() {
             h('span', { class: 'g-liste-item-titre' }, h('span', { class: 'g-ref' }, cmd.reference)),
             h('span', { class: 'g-liste-item-sous', title: dateHeure(cmd.cree_le) }, `${date(cmd.cree_le)}, ${pluriel(cmd.nb_articles || 0, 'livre')}`),
             h('span', { class: 'g-pastilles' }, pastilleCommande(cmd.statut, { partiePrete: cmd.partie_prete }), pastillePaiement(cmd.statut_paiement, { annulee: cmd.statut === 'annulee' }))),
-          h('span', { class: 'g-liste-item-valeur' }, prix(cmd.total_cents))))))
+          h('span', { class: 'g-liste-item-valeur' }, totalOuConfirmer(cmd))))))
       : h('p', { class: 'g-secondaire' }, 'Aucune commande pour le moment.'),
   }));
 }

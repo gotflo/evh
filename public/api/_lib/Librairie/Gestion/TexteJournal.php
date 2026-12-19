@@ -124,6 +124,7 @@ final class TexteJournal
             'commande.message' => 'Message sur la commande ' . $commande . (!empty($d['par_courriel']) ? ' (réponse par courriel)' : ''),
             'commande.note' => 'Note interne de la commande ' . $commande . ' modifiée',
             'commande.courriel' => 'Courriel « ' . (($d['type'] ?? '') === 'prete' ? 'commande prête' : 'confirmation') . ' » renvoyé pour la commande ' . $commande,
+            'commande.prix' => 'Prix fixé sur la commande ' . $commande . ' (' . $livreDetail . (isset($d['prix_cents']) ? ', ' . Paiements::dollars((int) $d['prix_cents']) : '') . ')',
             'commande.attribution' => 'Stock attribué à la commande ' . $commande . ' (' . $livreDetail . ')',
             'commande.desallocation' => 'Réservation retirée de la commande ' . $commande . ' (' . $livreDetail . ')',
             'paiement.enregistrer' => (($d['type'] ?? '') === 'remboursement' ? 'Remboursement' : 'Encaissement')
@@ -137,7 +138,12 @@ final class TexteJournal
             'stock.recalculer' => 'Réservations du stock recalculées',
             'livre.creer' => 'Livre « ' . $livre . ' » créé',
             'livre.modifier' => 'Livre « ' . $livre . ' » modifié',
-            'livre.prix' => 'Prix de « ' . $livre . ' » changé' . (isset($d['avant'], $d['apres']) ? ' (' . Paiements::dollars((int) $d['avant']) . ' à ' . Paiements::dollars((int) $d['apres']) . ')' : ''),
+            'livre.prix' => 'Prix de « ' . $livre . ' » changé' . match (true) {
+                isset($d['avant'], $d['apres']) => ' (' . Paiements::dollars((int) $d['avant']) . ' à ' . Paiements::dollars((int) $d['apres']) . ')',
+                isset($d['apres']) => ' (fixé à ' . Paiements::dollars((int) $d['apres']) . ')',
+                isset($d['avant']) => ' (' . Paiements::dollars((int) $d['avant']) . ' retiré, prix à confirmer)',
+                default => '',
+            },
             'livre.statut' => 'Livre « ' . $livre . ' » passé en ' . (self::STATUTS_LIVRE[$d['statut'] ?? ''] ?? 'nouveau statut'),
             'livre.vedette' => $id === null ? 'Plus de livre du moment' : '« ' . $livre . ' » choisi comme livre du moment',
             'livre.couverture' => 'Couverture de « ' . $livre . ' » changée',

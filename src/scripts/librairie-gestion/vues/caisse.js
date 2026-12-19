@@ -5,7 +5,7 @@
 import { h, remplacer } from '../../librairie/commun/dom.js';
 import { icone } from '../../librairie/commun/icones.js';
 import {
-  prix, heure, dateHeure, normaliser, pluriel, montantSaisie, lireMontant,
+  prix, prixOuConfirmer, totalOuConfirmer, heure, dateHeure, normaliser, pluriel, montantSaisie, lireMontant,
 } from '../../librairie/commun/format.js';
 import { MODE_PAIEMENT, STATUT_COMMANDE, libelle } from '../../librairie/commun/libelles.js';
 import { obtenir, poster, Operation } from '../api.js';
@@ -398,7 +398,12 @@ export function monter(conteneur, { params }) {
 
     function prixLigne(ligne) {
       const livre = livreParId(ligne.livre_id);
-      return Number.isFinite(ligne.prix_unitaire_cents) ? ligne.prix_unitaire_cents : (livre?.prix_cents ?? 0);
+      return Number.isFinite(ligne.prix_unitaire_cents) ? ligne.prix_unitaire_cents : (livre?.prix_cents ?? null);
+    }
+
+    /** Un livre du ticket n'a pas de prix : la vente attend qu'on l'entre. */
+    function ticketSansPrix() {
+      return panier.lignes.some((l) => livreParId(l.livre_id) && prixLigne(l) === null);
     }
 
     function calculs() {
@@ -441,14 +446,14 @@ export function monter(conteneur, { params }) {
       element.className = ['g-tuile', epuise && 'est-epuise', pris && 'est-dans-panier'].filter(Boolean).join(' ');
       element.disabled = epuise || bloque;
       const stock = l.suivi_stock ? (epuise ? 'épuisé' : `${restant} en stock`) : null;
-      element.setAttribute('aria-label', [titreAvecSerie(l), prix(l.prix_cents), stock, pris ? `${pris} dans le panier` : null].filter(Boolean).join(', '));
+      element.setAttribute('aria-label', [titreAvecSerie(l), prixOuConfirmer(l.prix_cents), stock, pris ? `${pris} dans le panier` : null].filter(Boolean).join(', '));
       remplacer(element,
         couvertureMini(l.couverture, l.titre, { taille: 'moyenne' }),
         h('span', { class: 'g-tuile-textes' },
           h('span', { class: 'g-tuile-titre' }, titreAvecSerie(l)),
           h('span', { class: 'g-tuile-auteur' }, l.auteur || ''),
           h('span', { class: 'g-tuile-bas' },
-            h('strong', { class: 'g-nombre' }, prix(l.prix_cents)),
+            h('strong', { class: 'g-nombre' }, prixOuConfirmer(l.prix_cents, 'Sans prix')),
             h('span', { class: ['g-tuile-dispo', epuise && 'g-rouge'] }, l.suivi_stock ? (epuise ? 'Épuisé' : `${restant} en stock`) : ''))),
         pris ? h('span', { class: 'g-tuile-compte', 'aria-hidden': 'true' }, String(pris)) : null);
       return element;
@@ -503,9 +508,9 @@ export function monter(conteneur, { params }) {
             h('div', { class: 'g-panier-ligne-textes' },
               h('p', { class: 'g-livre-cellule-titre' }, titreAvecSerie(livre)),
               h('p', { class: 'g-livre-cellule-auteur' },
-                `${prix(pu)} l'unité`,
+                pu === null ? h('span', { class: 'g-rouge' }, 'Prix à entrer') : `${prix(pu)} l'unité`,
                 modifie ? h('span', { class: 'g-pastille g-p-or g-marge-g' }, 'prix changé') : null,
-                peutPrix && !bloque ? h('button', { type: 'button', class: 'g-lien-bouton g-marge-g', onClick: () => changerPrix(ligne, livre) }, 'Changer le prix') : null)),
+                peutPrix && !bloque ? h('button', { type: 'button', class: 'g-lien-bouton g-marge-g', onClick: () => changerPrix(ligne, livre) }, pu === null ? 'Entrer le prix' : 'Changer le prix') : null)),
             bloque
               ? h('span', { class: 'g-fort' }, `x ${ligne.quantite}`)
               : quantiteur(ligne.quantite, maximum(livre), (n) => {
@@ -513,7 +518,7 @@ export function monter(conteneur, { params }) {
                 else ligne.quantite = n;
                 changement();
               }, titreAvecSerie(livre)),
-            h('span', { class: 'g-fort g-nombre g-panier-ligne-total' }, prix(pu * ligne.quantite)));
+            h('span', { class: 'g-fort g-nombre g-panier-ligne-total' }, pu === null ? '' : prix(pu * ligne.quantite)));
         }));
       }
 
@@ -526,6 +531,9 @@ export function monter(conteneur, { params }) {
           ? h('div', { class: 'g-ticket-liens' },
             h('button', { type: 'button', class: 'g-lien-bouton', onClick: changerRabais }, c.rabais ? 'Modifier le rabais' : 'Ajouter un rabais'),
             h('button', { type: 'button', class: 'g-lien-bouton g-lien-danger', onClick: viderPanier }, 'Vider le panier'))
+          : null,
+        ticketSansPrix() && !bloque
+          ? bandeau(peutPrix ? 'Un livre n\'a pas encore de prix. Entrez-le ci-dessus pour cette vente, ou dans la fiche du livre.' : 'Un livre n\'a pas encore de prix. Demandez à un responsable de l\'entrer dans la fiche du livre.', { type: 'attention' })
           : null,
         c.plafonne ? bandeau(`Votre rôle permet un rabais d'au plus ${rabaisMaxPct} % (${prix(c.plafond)}). Le rabais a été ajusté.`, { type: 'attention' }) : null);
 
@@ -543,13 +551,13 @@ export function monter(conteneur, { params }) {
 
     function changerPrix(ligne, livre) {
       modaleFormulaire({
-        titre: 'Changer le prix pour cette vente',
-        sousTitre: `${titreAvecSerie(livre)}, prix habituel ${prix(livre.prix_cents)}`,
+        titre: prixLigne(ligne) === null ? 'Entrer le prix pour cette vente' : 'Changer le prix pour cette vente',
+        sousTitre: Number.isFinite(livre.prix_cents) ? `${titreAvecSerie(livre)}, prix habituel ${prix(livre.prix_cents)}` : `${titreAvecSerie(livre)}, prix pas encore fixé`,
         ok: 'Appliquer',
         taille: 'petite',
         champs: [
           champ({ libelle: 'Prix à l\'unité', nom: 'prix', type: 'montant', requis: true, valeur: prixLigne(ligne) }),
-          aide('Le prix du catalogue ne change pas. Ce changement est noté au journal.'),
+          aide('Le prix du catalogue ne change pas. Ce prix est noté au journal.'),
         ],
         soumettre: async (formulaire) => {
           const valeur = lireChampMontant(formulaire.elements.prix);
@@ -679,7 +687,7 @@ export function monter(conteneur, { params }) {
       remplacer(boutonEncaisser,
         icone(enSuspens ? 'actualiser' : 'argent', { taille: 20 }),
         h('span', {}, enSuspens ? `Réessayer l'encaissement (${prix(totalEnvoye())})` : `Encaisser ${prix(c.total)}`));
-      boutonEncaisser.disabled = !enSuspens && (!panier.lignes.length || Boolean(etatPaiement.erreur));
+      boutonEncaisser.disabled = !enSuspens && (!panier.lignes.length || ticketSansPrix() || Boolean(etatPaiement.erreur));
     }
 
     /**
@@ -916,7 +924,7 @@ export function monter(conteneur, { params }) {
           rendu: (c) => h('span', { class: 'g-cellule' }, h('span', { class: 'g-ref' }, c.reference), h('span', { class: 'g-cellule-sous' }, nomComplet(c.client))),
         },
         { cle: 'livres', titre: 'Livres', rendu: (c) => pluriel(c.nb_articles || 0, 'livre') },
-        { cle: 'reste', titre: 'Reste à payer', droite: true, rendu: (c) => (c.reste_cents > 0 ? h('strong', { class: 'g-nombre' }, prix(c.reste_cents)) : h('span', { class: 'g-vert' }, 'Payée')) },
+        { cle: 'reste', titre: 'Reste à payer', droite: true, rendu: (c) => (c.prix_a_confirmer ? h('span', { class: 'g-secondaire' }, 'À confirmer') : c.reste_cents > 0 ? h('strong', { class: 'g-nombre' }, prix(c.reste_cents)) : h('span', { class: 'g-vert' }, 'Payée')) },
         { cle: 'statut', titre: 'Étape', rendu: (c) => pastilleCommande(c.statut, { partiePrete: c.partie_prete }) },
       ];
       remplacer(zoneListe,
@@ -1048,9 +1056,10 @@ export function monter(conteneur, { params }) {
               h('span', { class: 'g-fort' }, `x ${l.quantite_allouee ?? l.pretes}`)))),
             enAttente.length ? bandeau(`${pluriel(enAttente.reduce((t, l) => t + l.en_attente, 0), 'livre reste', 'livres restent')} en attente : ${enAttente.map((l) => titreAvecSerie(l)).join(', ')}. Ils seront remis plus tard.`, { type: 'info' }) : null,
             h('dl', { class: 'g-definitions g-ticket-totaux' },
-              h('dt', {}, 'Total de la commande'), h('dd', {}, prix(c.total_cents)),
+              h('dt', {}, 'Total de la commande'), h('dd', {}, totalOuConfirmer(c)),
               h('dt', {}, 'Déjà payé'), h('dd', {}, prix(c.paye_cents)),
-              h('dt', { class: 'g-total g-ticket-total' }, 'Reste à payer'), h('dd', { class: 'g-total g-ticket-total' }, prix(c.reste_cents))),
+              h('dt', { class: 'g-total g-ticket-total' }, 'Reste à payer'), h('dd', { class: 'g-total g-ticket-total' }, totalOuConfirmer(c, c.reste_cents))),
+            c.prix_a_confirmer ? bandeau('Un livre de cette commande n\'a pas encore de prix. Entrez-le dans la fiche du livre, puis revenez remettre la commande.', { type: 'attention' }) : null,
             c.reste_cents > 0 ? h('div', { class: 'g-ticket-paiement' }, h('h3', { class: 'g-groupe-titre' }, 'Paiement'), paiement.element) : null,
             caseRecu,
             zoneMsg,

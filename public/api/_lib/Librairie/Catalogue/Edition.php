@@ -225,7 +225,8 @@ final class Edition
             'format' => $v->texte('format', 1, 60, false),
             'date_sortie' => $v->date('date_sortie', false),
             'description' => $v->texte('description', 1, 10000, false, true),
-            'prix_cents' => $v->entier('prix_cents', 0, self::PRIX_MAX),
+            // Prix facultatif : sans lui, le site affiche « Prix à confirmer ».
+            'prix_cents' => $v->entier('prix_cents', 0, self::PRIX_MAX, false),
             'prix_barre_cents' => $v->entier('prix_barre_cents', 1, self::PRIX_MAX, false),
             'seuil_alerte' => $v->entier('seuil_alerte', 0, 1000, false) ?? 3,
             'suivi_stock' => $v->booleen('suivi_stock', true),
@@ -242,6 +243,9 @@ final class Edition
         }
         if ($d['prix_barre_cents'] !== null && $d['prix_cents'] !== null && $d['prix_barre_cents'] <= $d['prix_cents']) {
             $v->erreur('prix_barre_cents', 'Le prix barré doit être plus élevé que le prix de vente.');
+        }
+        if ($d['prix_barre_cents'] !== null && $d['prix_cents'] === null && !isset($v->erreurs()['prix_cents'])) {
+            $v->erreur('prix_barre_cents', 'Entrez d\'abord le prix de vente.');
         }
         if ($creation) {
             $d['cout_moyen_cents'] = $v->entier('cout_moyen_cents', 0, self::PRIX_MAX, false) ?? 0;
@@ -366,7 +370,11 @@ final class Edition
                 [...array_values($nouveau), $statut === 'publie' ? $maintenant : null, $maintenant, $id]
             );
             if (in_array('prix_cents', $changes, true)) {
-                $this->ctx->journal()->noter(Journal::EQUIPE, $utilisateurId, 'livre.prix', 'livre', $id, ['avant' => (int) $livre['prix_cents'], 'apres' => (int) $nouveau['prix_cents']]);
+                $this->ctx->journal()->noter(Journal::EQUIPE, $utilisateurId, 'livre.prix', 'livre', $id, ['avant' => Catalogue::prix($livre), 'apres' => $nouveau['prix_cents']]);
+                // Les réservations prises avant que le prix soit fixé le reçoivent maintenant.
+                if ($nouveau['prix_cents'] !== null) {
+                    $this->ctx->commandes()->fixerPrix($id, (int) $nouveau['prix_cents'], $utilisateurId);
+                }
             }
             if (in_array('statut', $changes, true)) {
                 $this->ctx->journal()->noter(Journal::EQUIPE, $utilisateurId, 'livre.statut', 'livre', $id, ['statut' => $statut]);

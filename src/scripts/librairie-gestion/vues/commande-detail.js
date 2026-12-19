@@ -5,7 +5,7 @@
 import { h, remplacer } from '../../librairie/commun/dom.js';
 import { icone } from '../../librairie/commun/icones.js';
 import {
-  prix, dateHeure, date, relatif, pluriel, aujourdhui,
+  prix, prixOuConfirmer, totalOuConfirmer, dateHeure, date, relatif, pluriel, aujourdhui,
 } from '../../librairie/commun/format.js';
 import { MODE_PAIEMENT, TYPE_PAIEMENT, PAIEMENT_PREVU, CANAL, libelle } from '../../librairie/commun/libelles.js';
 import { obtenir, poster, ErreurApi } from '../api.js';
@@ -236,7 +236,7 @@ function jouerAction() {
         reference: demande.reference || null,
       });
     } else {
-      toast(c.reste_cents > 0 ? 'Vous ne pouvez pas enregistrer de paiement' : 'Cette commande est déjà payée', { type: 'info' });
+      toast(c.reste_cents > 0 ? 'Vous ne pouvez pas enregistrer de paiement' : (c.prix_a_confirmer ? 'Le prix de cette commande n\'est pas encore fixé' : 'Cette commande est déjà payée'), { type: 'info' });
     }
   } else if (demande.action === 'repondre') {
     const zoneTexte = zones.messages.querySelector('textarea');
@@ -260,7 +260,12 @@ function dessinerAlerte() {
       ? `Une partie est prête et peut être remise. ${pluriel(attente, 'livre attend', 'livres attendent')} encore une réception.`
       : `${pluriel(attente, 'livre attend', 'livres attendent')} une réception. La commande se complétera toute seule à l'arrivée du stock.`, { type: 'info' }));
   }
-  if (c.statut === 'prete' && c.reste_cents > 0) {
+  if (c.prix_a_confirmer && c.statut !== 'annulee') {
+    const sansPrix = (c.lignes || []).filter((l) => l.prix_unitaire_cents === null && l.quantite > (l.quantite_annulee || 0));
+    messages.push(bandeau(['Prix à confirmer : ', sansPrix.map((l, i) => [i ? ', ' : '', h('a', { href: `#/catalogue/${l.livre_id}` }, titreAvecSerie(l))]),
+      '. Entrez le prix dans la fiche du livre : il se met tout seul dans cette commande, et le client le voit dans son suivi. Ces livres ne peuvent pas être remis avant.'], { type: 'attention' }));
+  }
+  if (c.statut === 'prete' && !c.prix_a_confirmer && c.reste_cents > 0) {
     messages.push(bandeau(`Il reste ${prix(c.reste_cents)} à payer au moment du retrait.`, { type: 'attention' }));
   }
   if (c.statut === 'remise' && c.reste_cents > 0) {
@@ -448,8 +453,8 @@ function dessinerLignes() {
           l.auteur ? h('p', { class: 'g-livre-cellule-auteur' }, l.auteur) : null,
           h('div', { class: 'g-qtes' }, morceaux)),
         h('div', { class: 'g-ligne-commande-prix' },
-          h('span', { class: 'g-fort g-nombre' }, prix(l.total_cents ?? l.prix_unitaire_cents * l.quantite)),
-          h('span', { class: 'g-secondaire g-nombre' }, `${l.quantite} x ${prix(l.prix_unitaire_cents)}`)));
+          h('span', { class: 'g-fort g-nombre' }, prixOuConfirmer(l.total_cents, 'À confirmer')),
+          h('span', { class: 'g-secondaire g-nombre' }, Number.isFinite(l.prix_unitaire_cents) ? `${l.quantite} x ${prix(l.prix_unitaire_cents)}` : pluriel(l.quantite, 'exemplaire'))));
     })),
   }));
 }
@@ -459,12 +464,12 @@ function dessinerMontants() {
   remplacer(zones.montants, carte({
     titre: 'Montants',
     corps: h('dl', { class: 'g-definitions' },
-      h('dt', {}, 'Sous-total'), h('dd', {}, prix(c.sous_total_cents)),
+      h('dt', {}, c.prix_a_confirmer ? 'Prix déjà connus' : 'Sous-total'), h('dd', {}, prix(c.sous_total_cents)),
       c.rabais_cents ? [h('dt', {}, 'Rabais'), h('dd', {}, `- ${prix(c.rabais_cents)}`)] : null,
-      h('dt', { class: 'g-total' }, 'Total'), h('dd', { class: 'g-total' }, prix(c.total_cents)),
+      h('dt', { class: 'g-total' }, 'Total'), h('dd', { class: 'g-total' }, totalOuConfirmer(c)),
       h('dt', {}, 'Payé'), h('dd', {}, prix(c.paye_cents)),
       h('dt', { class: c.reste_cents > 0 ? 'g-fort' : '' }, 'Reste à payer'),
-      h('dd', { class: c.reste_cents > 0 ? 'g-fort g-rouge' : '' }, prix(c.reste_cents))),
+      h('dd', { class: c.reste_cents > 0 ? 'g-fort g-rouge' : '' }, totalOuConfirmer(c, c.reste_cents))),
   }));
 }
 
@@ -679,7 +684,7 @@ function remettre() {
     sousTitre: `${c.reference}, ${nomComplet(c.client)}`,
     ok: 'Confirmer la remise',
     champs: [
-      c.reste_cents > 0
+      !c.prix_a_confirmer && c.reste_cents > 0
         ? bandeau(`Il reste ${prix(c.reste_cents)} à payer. Encaissez d'abord si le client paie maintenant.`, {
           type: 'attention',
           action: peut('paiements.enregistrer') ? bouton('Encaisser', {

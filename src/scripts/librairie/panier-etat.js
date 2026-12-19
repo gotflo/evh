@@ -168,6 +168,8 @@ export function appliquerRevalidation(lignes, reponse) {
     const ancienPrix = ligne.apercu.prix_cents;
     if (Number.isInteger(ancienPrix) && Number.isInteger(apercu.prix_cents) && ancienPrix !== apercu.prix_cents) {
       messages.push(`Le prix de « ${titre} » est maintenant de ${prix(apercu.prix_cents)}.`);
+    } else if (Number.isInteger(ancienPrix) && r.livre && apercu.prix_cents === null) {
+      messages.push(`Le prix de « ${titre} » est à confirmer pour le moment.`);
     }
 
     if (ok < ligne.quantite) {

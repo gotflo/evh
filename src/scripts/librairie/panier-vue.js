@@ -3,7 +3,7 @@
 
 import { h } from './commun/dom.js';
 import { icone } from './commun/icones.js';
-import { prix, pluriel } from './commun/format.js';
+import { prix, prixOuConfirmer, pluriel } from './commun/format.js';
 import { couverture } from './couverture.js';
 import { lienLivre, etatLigne } from './livre-infos.js';
 import { LIMITE_DEFAUT } from './panier-etat.js';
@@ -82,7 +82,7 @@ export function lignePanier(ligne, serveur, { surQuantite, surRetirer, compact =
   const lien = apercu.slug ? lienLivre(apercu.slug) : null;
   const total = Number.isInteger(serveur?.total_cents)
     ? serveur.total_cents
-    : (apercu.prix_cents ?? 0) * ligne.quantite;
+    : (Number.isInteger(apercu.prix_cents) ? apercu.prix_cents * ligne.quantite : null);
   const quantite = selecteurQuantite({
     valeur: ligne.quantite,
     max: apercu.limite || LIMITE_DEFAUT,
@@ -107,7 +107,7 @@ export function lignePanier(ligne, serveur, { surQuantite, surRetirer, compact =
         : null),
     h('div', { class: 'lib-ligne-actions' },
       quantite.element,
-      h('p', { class: 'lib-ligne-total', text: prix(total) }),
+      h('p', { class: ['lib-ligne-total', total === null && 'lib-ligne-total--attente'], text: prixOuConfirmer(total) }),
       h('button', {
         type: 'button',
         class: 'lib-ligne-retirer',
@@ -174,6 +174,19 @@ export function blocTotaux(lignes, reponse) {
   const sousTotal = reponse?.sous_total_cents ?? estime;
   const rabais = reponse?.rabais_cents > 0 ? reponse.rabais_cents : 0;
   const total = reponse?.total_cents ?? sousTotal - rabais;
+
+  // Un prix pas encore fixé : le total ne se devine pas, on montre seulement ce qui est connu.
+  const sansPrix = reponse?.prix_a_confirmer ?? lignes.some((l) => !Number.isInteger(l.apercu.prix_cents));
+
+  if (sansPrix) {
+    return h('div', { class: ['lib-totaux', !reponse && 'lib-totaux--estime'] },
+      h('dl', {},
+        sousTotal > 0 ? h('div', { class: 'lib-totaux-ligne' },
+          h('dt', { text: 'Prix déjà connus' }), h('dd', { text: prix(sousTotal) })) : null,
+        h('div', { class: 'lib-totaux-ligne lib-totaux-ligne--total' },
+          h('dt', { text: `Total (${pluriel(articles, 'livre')})` }), h('dd', { text: 'À confirmer' }))),
+      h('p', { class: 'lib-pied-note', text: 'Vous pouvez réserver dès maintenant : le montant apparaîtra dans le suivi de votre commande dès qu\'il sera fixé.' }));
+  }
 
   const lignesTotaux = [
     h('div', { class: 'lib-totaux-ligne' },

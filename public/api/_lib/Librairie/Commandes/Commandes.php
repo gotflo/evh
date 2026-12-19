@@ -200,6 +200,18 @@ final class Commandes
         return $brut - $partRabais;
     }
 
+    /** Un livre non annulé de la commande attend-il encore son prix ? Le total connu n'est alors que partiel. @param list<array<string, mixed>> $lignes */
+    public static function sansPrix(array $lignes): bool
+    {
+        foreach ($lignes as $ligne) {
+            if ($ligne['prix_unitaire_cents'] === null && (int) $ligne['quantite'] > (int) $ligne['quantite_annulee']) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** Montant dû : quantités non annulées. */
     public static function du(array $commande, array $lignes): int
     {
@@ -251,6 +263,9 @@ final class Commandes
         $statut = self::statutCalcule($lignes, (int) $commande['marquee_prete'] === 1);
         $paiements = $this->totauxPaiements($id, true);
         $statutPaiement = self::statutPaiement($paiements['net'], self::du($commande, $lignes), $paiements['rembourse']);
+        if ($statutPaiement === 'payee' && self::sansPrix($lignes)) {
+            $statutPaiement = 'partielle';
+        }
         $maintenant = Horloge::maintenant();
 
         $this->ctx->base()->executer(
@@ -271,6 +286,46 @@ final class Commandes
         );
 
         return $this->charger($id) ?? throw new \RuntimeException('Commande introuvable : ' . $id);
+    }
+
+    /**
+     * Prix d'un livre enfin fixé : les réservations qui l'attendaient le
+     * prennent, leur total se complète et le suivi du client se met à jour.
+     * À appeler dans la transaction qui tient déjà le livre (ordre des
+     * verrous : le livre, puis les commandes par identifiant).
+     *
+     * @return int nombre de commandes complétées
+     */
+    public function fixerPrix(int $livreId, int $prixCents, ?int $utilisateurId): int
+    {
+        $base = $this->ctx->base();
+        $montants = [];
+        foreach ($base->lignes(
+            "SELECT cl.id, cl.commande_id, cl.quantite
+               FROM lib_commande_lignes cl
+               JOIN lib_commandes c ON c.id = cl.commande_id
+              WHERE cl.livre_id = ? AND cl.prix_unitaire_cents IS NULL AND c.statut <> 'annulee'
+              ORDER BY c.id, cl.id
+              FOR UPDATE",
+            [$livreId]
+        ) as $ligne) {
+            $id = (int) $ligne['commande_id'];
+            $base->executer('UPDATE lib_commande_lignes SET prix_unitaire_cents = ? WHERE id = ?', [$prixCents, (int) $ligne['id']]);
+            $montants[$id] = ($montants[$id] ?? 0) + (int) $ligne['quantite'] * $prixCents;
+        }
+        foreach ($montants as $id => $montant) {
+            $base->executer(
+                'UPDATE lib_commandes SET sous_total_cents = sous_total_cents + ?, total_cents = total_cents + ? WHERE id = ?',
+                [$montant, $montant, $id]
+            );
+            $this->recalculer($id);
+            $this->ctx->journal()->noter(Journal::EQUIPE, $utilisateurId, 'commande.prix', 'commande', $id, ['livre_id' => $livreId, 'prix_cents' => $prixCents]);
+        }
+        if ($montants !== []) {
+            $this->ctx->signaler('commandes');
+        }
+
+        return count($montants);
     }
 
     /**
@@ -417,8 +472,8 @@ final class Commandes
                 'quantite_annulee' => (int) $l['quantite_annulee'],
                 'pretes' => (int) $l['quantite_allouee'],
                 'en_attente' => self::enAttente($l),
-                'prix_unitaire_cents' => (int) $l['prix_unitaire_cents'],
-                'total_cents' => (int) $l['quantite'] * (int) $l['prix_unitaire_cents'],
+                'prix_unitaire_cents' => $l['prix_unitaire_cents'] === null ? null : (int) $l['prix_unitaire_cents'],
+                'total_cents' => $l['prix_unitaire_cents'] === null ? null : (int) $l['quantite'] * (int) $l['prix_unitaire_cents'],
             ], $lignes),
             'sous_total_cents' => (int) $commande['sous_total_cents'],
             'rabais_cents' => (int) $commande['rabais_cents'],
@@ -426,6 +481,7 @@ final class Commandes
             'total_cents' => (int) $commande['total_cents'],
             'paye_cents' => $paye,
             'reste_cents' => max(0, $du - $paye),
+            'prix_a_confirmer' => self::sansPrix($lignes),
             'paiements' => array_map(static fn (array $p) => [
                 'date' => $p['recu_le'],
                 'mode' => $p['mode'],

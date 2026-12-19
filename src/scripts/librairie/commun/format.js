@@ -19,6 +19,16 @@ export function prix(cents) {
   return formatMonnaie.format(valeur / 100);
 }
 
+/** Prix d'un livre, ou « Prix à confirmer » tant que l'équipe ne l'a pas fixé. */
+export function prixOuConfirmer(cents, attente = 'Prix à confirmer') {
+  return Number.isFinite(cents) ? prix(cents) : attente;
+}
+
+/** Total d'une commande, ou « À confirmer » s'il lui manque un prix. */
+export function totalOuConfirmer(commande, cents = commande?.total_cents) {
+  return commande?.prix_a_confirmer ? 'À confirmer' : prix(cents);
+}
+
 /** « 12,50 » sans symbole, pour les champs de saisie. */
 export function montantSaisie(cents) {
   const valeur = Number.isFinite(cents) ? cents : 0;

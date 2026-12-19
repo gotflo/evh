@@ -2,16 +2,17 @@
 // lien d'une fiche, prix, pastille et phrase de disponibilité.
 
 import { h } from './commun/dom.js';
-import { prix, date, pluriel } from './commun/format.js';
+import { prix, prixOuConfirmer, date, pluriel } from './commun/format.js';
 import { DISPONIBILITE, libelle } from './commun/libelles.js';
 
 export const lienLivre = (slug) => `/librairie/${encodeURIComponent(slug)}`;
 
-/** Prix, avec l'ancien prix barré s'il y a une promotion. */
+/** Prix, avec l'ancien prix barré s'il y a une promotion ; « Prix à confirmer » s'il n'est pas fixé. */
 export function prixLivre(livre, { classe = '' } = {}) {
-  const promo = Number.isInteger(livre.prix_barre_cents) && livre.prix_barre_cents > livre.prix_cents;
-  return h('p', { class: ['lib-prix', promo && 'lib-prix--promo', classe] },
-    h('span', { class: 'lib-prix-actuel', text: prix(livre.prix_cents) }),
+  const fixe = Number.isInteger(livre.prix_cents);
+  const promo = fixe && Number.isInteger(livre.prix_barre_cents) && livre.prix_barre_cents > livre.prix_cents;
+  return h('p', { class: ['lib-prix', promo && 'lib-prix--promo', !fixe && 'lib-prix--attente', classe] },
+    h('span', { class: 'lib-prix-actuel', text: prixOuConfirmer(livre.prix_cents) }),
     promo ? h('s', { class: 'lib-prix-barre' },
       h('span', { class: 'sr-only', text: 'au lieu de ' }),
       prix(livre.prix_barre_cents)) : null);

@@ -132,7 +132,10 @@ export function monter(conteneur, { correspondance }) {
             titre: 'Prix et stock',
             corps: h('div', { class: 'g-form' },
               rangee(
-                champ({ libelle: 'Prix de vente', nom: 'prix_cents', type: 'montant', requis: true, valeur: l.prix_cents, desactive }),
+                champ({
+                  libelle: 'Prix de vente', nom: 'prix_cents', type: 'montant', valeur: l.prix_cents, desactive,
+                  aide: 'Laissez vide si le prix n\'est pas encore fixé : le site affiche « Prix à confirmer ». Les réservations déjà prises recevront le prix dès que vous l\'entrerez ici.',
+                }),
                 champ({
                   libelle: 'Prix barré', nom: 'prix_barre_cents', type: 'montant', valeur: l.prix_barre_cents, desactive,
                   aide: 'L\'ancien prix, affiché barré pendant une promotion. Laissez vide sinon.',
@@ -302,11 +305,12 @@ export function monter(conteneur, { correspondance }) {
     };
     if (!corps.titre) refuser('titre', 'Le titre est obligatoire.');
     if (!corps.auteur_id) refuser('auteur_id', 'Choisissez l\'auteur, ou créez-le avec « Nouvel auteur ».');
-    if (corps.prix_cents === null || corps.prix_cents < 0) refuser('prix_cents', 'Entrez le prix, par exemple 25,00.');
+    if ((corps.prix_cents === null && el.prix_cents.value.trim()) || corps.prix_cents < 0) refuser('prix_cents', 'Montant illisible. Exemple : 25,00.');
     if (el.prix_barre_cents.value.trim() && corps.prix_barre_cents === null) refuser('prix_barre_cents', 'Montant illisible.');
     if (corps.prix_barre_cents !== null && corps.prix_cents !== null && corps.prix_barre_cents <= corps.prix_cents) {
       refuser('prix_barre_cents', 'Le prix barré doit être plus élevé que le prix de vente.');
     }
+    if (corps.prix_barre_cents !== null && !el.prix_cents.value.trim()) refuser('prix_cents', 'Entrez d\'abord le prix de vente.');
     if (corps.isbn && !/^[0-9Xx -]{10,20}$/.test(corps.isbn)) refuser('isbn', 'Un ISBN compte 10 ou 13 chiffres.');
     if (invalide) {
       messageFormulaire(formulaire, 'Quelques champs sont à revoir.');

@@ -83,6 +83,7 @@ final class VueCommande
             'total_cents' => (int) $c['total_cents'],
             'paye_cents' => $paye,
             'reste_cents' => $c['statut'] === Commandes::ANNULEE ? 0 : max(0, Commandes::du($c, $lignes) - $paye),
+            'prix_a_confirmer' => Commandes::sansPrix($lignes),
             'retrait_libelle' => $c['retrait_libelle'],
             'paiement_prevu' => $c['paiement_prevu'],
             'vue' => $c['vue_le'] !== null,

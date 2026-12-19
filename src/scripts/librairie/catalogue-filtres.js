@@ -128,11 +128,27 @@ function parDateDecroissante(cle) {
   };
 }
 
+// Les livres sans prix passent toujours à la fin d'un tri par prix.
+function parPrix(sens) {
+  return (a, b) => {
+    const fixeA = Number.isFinite(a.prix_cents);
+    const fixeB = Number.isFinite(b.prix_cents);
+    if (fixeA !== fixeB) return fixeA ? -1 : 1;
+    return (fixeA ? sens * (a.prix_cents - b.prix_cents) : 0) || parTitre(a, b);
+  };
+}
+
+/** Tris proposés : ceux par prix seulement si au moins un livre a un prix. */
+export function trisPossibles(livres) {
+  const avecPrix = livres.some((l) => Number.isFinite(l.prix_cents));
+  return Object.entries(TRIS).filter(([cle]) => avecPrix || !cle.startsWith('prix_'));
+}
+
 const TRIEURS = {
   nouveautes: parDateDecroissante('publie_le'),
   titre: parTitre,
-  prix_croissant: (a, b) => (a.prix_cents - b.prix_cents) || parTitre(a, b),
-  prix_decroissant: (a, b) => (b.prix_cents - a.prix_cents) || parTitre(a, b),
+  prix_croissant: parPrix(1),
+  prix_decroissant: parPrix(-1),
   sortie: parDateDecroissante('date_sortie'),
 };
 

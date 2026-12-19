@@ -26,14 +26,17 @@ final class PoulsControleur extends Controleur
         $derniere = null;
         if ($nombres['derniere_id'] !== null) {
             $commande = $this->ctx->base()->ligne(
-                'SELECT id, reference, client_prenom, client_nom, total_cents, cree_le FROM lib_commandes WHERE id = ?',
+                'SELECT id, reference, client_prenom, client_nom, total_cents, cree_le,
+                        EXISTS (SELECT 1 FROM lib_commande_lignes l WHERE l.commande_id = lib_commandes.id AND l.prix_unitaire_cents IS NULL) AS sans_prix
+                   FROM lib_commandes WHERE id = ?',
                 [(int) $nombres['derniere_id']]
             );
             $derniere = [
                 'id' => (int) $commande['id'],
                 'reference' => $commande['reference'],
                 'client' => trim(($commande['client_prenom'] ?? '') . ' ' . ($commande['client_nom'] ?? '')),
-                'total_cents' => (int) $commande['total_cents'],
+                // Sans montant tant qu'un prix manque : l'avis à l'écran ne dit pas « 0,00 $ ».
+                'total_cents' => (int) $commande['sans_prix'] === 1 ? null : (int) $commande['total_cents'],
                 'cree_le' => Horloge::iso($commande['cree_le']),
             ];
         }
