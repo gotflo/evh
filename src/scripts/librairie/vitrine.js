@@ -175,7 +175,7 @@ function afficherVedette() {
             onClick: (e) => ajouterAuPanier(livre, { bouton: e.currentTarget }),
           }, icone('plus', { taille: 18 }), h('span', { class: 'lib-ajout-texte', text: 'Ajouter au panier' }))
           : null,
-        h('a', { class: 'lib-lien-fleche', href: lien, onClick: () => memoriserApercu(livre) }, 'Voir le livre', icone('chevronDroite', { taille: 16 }))))));
+        h('a', { class: 'lib-lien-voir', href: lien, onClick: () => memoriserApercu(livre) }, 'Voir le livre')))));
 }
 
 function afficherRang(cle, livres) {

@@ -237,7 +237,7 @@ function afficherResume() {
         class: 'btn btn-primary lib-btn-bloc',
         disabled: fermee,
         onClick: () => montrerEtape('coordonnees'),
-      }, h('span', { class: 'lib-bouton-texte', text: 'Réserver ces livres' }), icone('chevronDroite', { taille: 18 }))
+      }, h('span', { class: 'lib-bouton-texte', text: 'Réserver ces livres' }))
       : null,
     etape === 'panier'
       ? h('p', { class: 'lib-resume-note' }, icone('info', { taille: 16 }), noteReglement())
@@ -566,7 +566,7 @@ function afficherConfirmation({ reponse, client, paiement }) {
       h('p', { class: 'lib-confirmation-ref' }, 'Votre numéro de commande', h('strong', { text: reponse.reference })),
       h('p', { class: 'lib-confirmation-texte', text: `Une confirmation vient de partir à ${client.courriel}. Elle contient aussi le lien pour suivre votre commande. Pensez à regarder dans les courriels indésirables si elle n'arrive pas.` }),
       h('div', { class: 'lib-confirmation-actions' },
-        reponse.suivi ? h('a', { class: 'btn btn-primary', href: reponse.suivi }, 'Suivre ma commande', icone('chevronDroite', { taille: 18 })) : null,
+        reponse.suivi ? h('a', { class: 'btn btn-primary', href: reponse.suivi }, 'Suivre ma commande') : null,
         h('a', { class: 'btn btn-ghost', href: '/librairie.html', text: 'Retour à la librairie' }))),
     h('div', { class: 'lib-confirmation-grille' },
       h('section', { class: 'lib-carte-verre' },
@@ -615,7 +615,7 @@ function afficherConfirmationGardee({ reference, suivi }) {
     h('p', { class: 'lib-confirmation-ref' }, 'Votre numéro de commande', h('strong', { text: reference })),
     h('p', { class: 'lib-confirmation-texte', text: 'La confirmation est partie par courriel, avec le lien de suivi. Le suivi montre à tout moment où en est votre commande.' }),
     h('div', { class: 'lib-confirmation-actions' },
-      /^\/librairie-suivi\.html#/.test(suivi) ? h('a', { class: 'btn btn-primary', href: suivi }, 'Suivre ma commande', icone('chevronDroite', { taille: 18 })) : null,
+      /^\/librairie-suivi\.html#/.test(suivi) ? h('a', { class: 'btn btn-primary', href: suivi }, 'Suivre ma commande') : null,
       h('a', { class: 'btn btn-ghost', href: '/librairie.html', text: 'Retour à la librairie' }))));
   zone.hidden = false;
   zone.focus();

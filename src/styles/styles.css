@@ -853,18 +853,17 @@ main { position: relative; z-index: 1; }
 }
 
 .church-card-website a {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
   font-size: 0.82rem;
   font-weight: 600;
   letter-spacing: 0.05em;
   color: var(--accent);
-  text-decoration: none;
-  transition: gap 0.3s ease;
+  text-decoration: underline;
+  text-decoration-color: rgba(240, 196, 25, 0.4);
+  text-underline-offset: 5px;
+  transition: text-decoration-color 0.3s ease;
 }
 
-.church-card-website a:hover { gap: 0.65rem; }
+.church-card-website a:hover { text-decoration-color: currentColor; }
 
 .church-region-header {
   display: flex;
@@ -989,21 +988,17 @@ main { position: relative; z-index: 1; }
 
 .ministry-link {
   margin-top: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--accent);
   letter-spacing: 0.05em;
+  text-decoration: underline;
+  text-decoration-color: rgba(240, 196, 25, 0.4);
+  text-underline-offset: 5px;
+  transition: text-decoration-color 0.3s ease;
 }
 
-.ministry-link::after {
-  content: '→';
-  transition: transform 0.3s ease;
-}
-
-.ministry-card:hover .ministry-link::after { transform: translateX(4px); }
+.ministry-card:hover .ministry-link { text-decoration-color: currentColor; }
 
 /* ============================================================
    GALERIE

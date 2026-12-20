@@ -359,18 +359,19 @@ body.lib-sans-defilement { overflow: hidden; }
 .lib-lien-bouton:disabled { opacity: 0.55; cursor: default; text-decoration: none; }
 .lib-lien-bouton--danger { color: var(--lib-corail); }
 
-.lib-lien-fleche {
+.lib-lien-voir {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
   min-height: 44px;
   font-weight: 600;
   font-size: 0.92rem;
   color: var(--text);
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+  text-underline-offset: 4px;
 }
 
-.lib-lien-fleche:hover { color: var(--lib-or-texte); }
+.lib-lien-voir:hover { color: var(--lib-or-texte); text-decoration-color: currentColor; }
 
 .lib-icone-bouton {
   display: inline-grid;
@@ -2767,7 +2768,14 @@ a.lib-cmd-ligne-titre:hover { color: var(--lib-or-texte); }
 .lib-cmd-resume-titres { font-size: 0.86rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lib-cmd-resume-meta { font-size: 0.86rem; color: var(--text-soft); }
 .lib-cmd-resume .lib-cmd-pastilles { margin-top: 0.3rem; }
-.lib-cmd-resume-fleche { color: var(--text-soft); }
+.lib-cmd-resume-voir {
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+  text-underline-offset: 4px;
+}
+.lib-cmd-resume:hover .lib-cmd-resume-voir { color: var(--lib-or-texte); text-decoration-color: currentColor; }
 
 @media (max-width: 420px) {
   .lib-cmd-resume { grid-template-columns: minmax(0, 1fr) auto; }
@@ -2777,16 +2785,17 @@ a.lib-cmd-ligne-titre:hover { color: var(--lib-or-texte); }
 .lib-lien-retour {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
   min-height: 44px;
   margin-bottom: 1rem;
   font-weight: 600;
   font-size: 0.92rem;
   color: var(--text-muted);
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.25);
+  text-underline-offset: 4px;
 }
 
-.lib-lien-retour:hover { color: var(--lib-or-texte); }
+.lib-lien-retour:hover { color: var(--lib-or-texte); text-decoration-color: currentColor; }
 
 .lib-alertes-liste { list-style: none; display: grid; gap: 0.9rem; }
 

@@ -170,7 +170,7 @@ export function compteur(n, { teinte = 'or', titre } = {}) {
 export function entetePage(titre, { sousTitre, actions = [], retour } = {}) {
   return h('header', { class: 'g-page-entete' },
     h('div', { class: 'g-page-titres' },
-      retour ? h('a', { class: 'g-retour', href: retour.href }, icone('chevronGauche', { taille: 16 }), retour.texte) : null,
+      retour ? h('a', { class: 'g-retour', href: retour.href }, retour.texte) : null,
       h('h1', { class: 'g-page-titre' }, titre),
       sousTitre ? h('p', { class: 'g-page-sous-titre' }, sousTitre) : null),
     actions.length ? h('div', { class: 'g-page-actions' }, actions) : null);

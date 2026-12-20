@@ -409,14 +409,15 @@ table { border-collapse: collapse; }
 .g-retour {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
   margin-bottom: 0.4rem;
   font-size: 0.88rem;
   font-weight: 500;
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: var(--g-bord-fort);
+  text-underline-offset: 3px;
   color: var(--g-texte-doux);
 }
-.g-retour:hover { color: var(--g-teal); }
+.g-retour:hover { color: var(--g-teal); text-decoration-color: currentColor; }
 @media (pointer: coarse) { .g-retour { min-height: 44px; margin-bottom: 0; } }
 
 /* ---------- Cartes ---------- */

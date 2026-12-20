@@ -367,7 +367,7 @@ function resumeCommande(commande) {
           pastilleStatut(commande.statut),
           pastillePaiement(commande.statut_paiement),
           nouveauMessage ? h('span', { class: 'lib-statut lib-statut--message' }, icone('courriel', { taille: 14 }), 'Message de la librairie') : null)),
-      icone('chevronDroite', { taille: 20, classe: 'lib-cmd-resume-fleche' })));
+      h('span', { class: 'lib-cmd-resume-voir', text: 'Voir' })));
 }
 
 function afficherListe() {
@@ -445,7 +445,7 @@ function afficherDetail(reference) {
   const commande = commandes.find((c) => c.reference === reference);
   liste.hidden = true;
   detail.hidden = false;
-  const retour = h('a', { class: 'lib-lien-retour', href: '#commandes' }, icone('chevronGauche', { taille: 18 }), 'Toutes mes commandes');
+  const retour = h('a', { class: 'lib-lien-retour', href: '#commandes' }, 'Toutes mes commandes');
   if (!commande) {
     remplacer(detail, retour, etat('commandes', 'Commande introuvable.', 'Elle n\'apparaît pas parmi les commandes de cette adresse.'));
     return;
