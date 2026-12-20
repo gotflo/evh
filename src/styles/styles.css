@@ -369,9 +369,10 @@ main { position: relative; z-index: 1; }
 /* ============================================================
    HERO
    ============================================================ */
+/* 8rem en bas : la place des points du diaporama et de « Défiler », sous le contenu. */
 .hero {
   min-height: 100vh;
-  padding: 8rem 1.5rem 4rem;
+  padding: 8rem 1.5rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -402,9 +403,10 @@ main { position: relative; z-index: 1; }
   animation: heroKenBurns 18s ease-in-out infinite alternate;
 }
 
+/* Juste au-dessus de « Défiler » (voir .hero-scroll), sans le toucher. */
 .hero-dots {
   position: absolute;
-  bottom: 5rem;
+  bottom: 6.25rem;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -574,8 +576,6 @@ main { position: relative; z-index: 1; }
 }
 .hero-ndg strong { color: #e6cfa3; font-weight: 600; }
 .hero-ndg-court { display: none; }
-/* tant que l'annonce est là, on garde de la place sous elle pour les points du diaporama et « Défiler » */
-.hero:has(.hero-ndg:not([hidden])) { padding-bottom: 8rem; }
 @media (max-width: 520px) {
   .hero-ndg { margin-top: 1.25rem; font-size: 0.8rem; white-space: nowrap; }
   .hero-ndg-long { display: none; }
@@ -2298,7 +2298,7 @@ main { position: relative; z-index: 1; }
    ============================================================ */
 @media (max-width: 480px) {
   .section { padding: 4rem 1.25rem; }
-  .hero { padding: 7rem 1.25rem 3rem; }
+  .hero { padding: 7rem 1.25rem 8rem; }
   .socials { flex-direction: column; align-items: stretch; }
   .social-link { justify-content: center; }
 }
