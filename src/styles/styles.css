@@ -353,6 +353,16 @@ main { position: relative; z-index: 1; }
   animation: shimmer 5s linear infinite;
 }
 
+/* L'italique dépasse un peu de sa boîte : sans cette place, le dégradé coupe la dernière lettre.
+   La marge négative garde le texte exactement où il était. */
+.section-title .accent,
+.hero h1 .accent {
+  padding: 0 0.12em 0 0.06em;
+  margin: 0 -0.12em 0 -0.06em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
 @keyframes shimmer {
   0%   { background-position: 0% center; }
   100% { background-position: 200% center; }
@@ -1962,7 +1972,7 @@ main { position: relative; z-index: 1; }
    ============================================================ */
 .history-block {
   display: grid;
-  grid-template-columns: 220px 1fr;
+  grid-template-columns: 260px 1fr;
   gap: 3rem;
   padding: 3rem 0;
   align-items: start;
@@ -1972,9 +1982,10 @@ main { position: relative; z-index: 1; }
   .history-block { grid-template-columns: 1fr; gap: 1.5rem; padding: 2rem 0; }
 }
 
+/* Taille réglée sur le mot le plus long (« Chicoutimi ») : plus large que sa colonne, il serait coupé. */
 .history-year {
   font-family: var(--font-serif);
-  font-size: clamp(3rem, 6vw, 4.5rem);
+  font-size: clamp(3rem, 5vw, 3.5rem);
   font-weight: 600;
   line-height: 1;
   color: var(--accent);
