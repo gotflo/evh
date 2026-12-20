@@ -449,33 +449,6 @@ main { position: relative; z-index: 1; }
   max-width: 820px;
 }
 
-.hero-ornament {
-  display: inline-flex;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 1.75rem;
-  color: var(--accent);
-}
-
-.hero-ornament::before,
-.hero-ornament::after {
-  content: '';
-  width: 60px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--accent), transparent);
-}
-
-.hero-ornament .symbol {
-  font-size: 1.4rem;
-  letter-spacing: 0.5em;
-  animation: sparkle 4s ease-in-out infinite;
-}
-
-@keyframes sparkle {
-  0%, 100% { transform: scale(1) rotate(0deg); filter: drop-shadow(0 0 4px rgba(240,196,25,0.4)); }
-  50%      { transform: scale(1.15) rotate(180deg); filter: drop-shadow(0 0 12px rgba(240,196,25,0.8)); }
-}
-
 .hero-eyebrow {
   display: inline-block;
   font-size: 0.7rem;
