@@ -2,8 +2,13 @@
    ÉGLISE VASES D'HONNEUR, Interactions globales
    ============================================================ */
 
+import { mettreAJourAnnonce } from './nuit-de-gloire.js';
+
 (() => {
   'use strict';
+
+  /* --------- Annonce de la Nuit de Gloire --------- */
+  mettreAJourAnnonce(document, Date.now());
 
   /* --------- Navbar : shrink au scroll --------- */
   const nav = document.querySelector('.nav');
